@@ -85,13 +85,13 @@ async def health_check():
 async def check_environment():
     """Check if MediaCrawler environment is configured correctly"""
     try:
-        # Run uv run main.py --help command to check environment
+        # Run the same Python entrypoint used by the WebUI task runner.
         if sys.platform == "win32":
             loop = asyncio.get_running_loop()
             process = await loop.run_in_executor(
                 None,
                 lambda: subprocess.run(
-                    ["uv", "run", "main.py", "--help"],
+                    ["uv", "run", "python", "main.py", "--help"],
                     capture_output=True,
                     timeout=30.0,
                     cwd="."
@@ -100,7 +100,7 @@ async def check_environment():
             stdout, stderr = process.stdout, process.stderr  # bytes
         else:
             process = await asyncio.create_subprocess_exec(
-                "uv", "run", "main.py", "--help",
+                "uv", "run", "python", "main.py", "--help",
                 stdout=subprocess.PIPE,
                 stderr=subprocess.PIPE,
                 cwd="."  # Project root directory
@@ -165,6 +165,7 @@ async def get_config_options():
         "login_types": [
             {"value": "qrcode", "label": "QR Code Login"},
             {"value": "cookie", "label": "Cookie Login"},
+            {"value": "phone", "label": "Phone Login"},
         ],
         "crawler_types": [
             {"value": "search", "label": "Search Mode"},
@@ -179,6 +180,94 @@ async def get_config_options():
             {"value": "sqlite", "label": "SQLite Database"},
             {"value": "db", "label": "MySQL Database"},
             {"value": "mongodb", "label": "MongoDB Database"},
+            {"value": "postgres", "label": "PostgreSQL Database"},
+        ],
+        "proxy_providers": [
+            {"value": "kuaidaili", "label": "KuaiDaili"},
+            {"value": "wandouhttp", "label": "Wandou HTTP"},
+            {"value": "static", "label": "Static Proxy"},
+        ],
+        "platform_capabilities": {
+            "xhs": {
+                "content": ["笔记详情", "图文笔记", "视频笔记", "创作者主页"],
+                "comments": True,
+                "sub_comments": True,
+                "media_download": ["图片", "视频"],
+                "special_options": ["搜索排序", "国际版 RedNote"],
+            },
+            "dy": {
+                "content": ["视频", "图集", "创作者主页视频"],
+                "comments": True,
+                "sub_comments": True,
+                "media_download": ["图片", "视频"],
+                "special_options": ["发布时间筛选"],
+            },
+            "ks": {
+                "content": ["视频", "创作者主页视频"],
+                "comments": True,
+                "sub_comments": True,
+                "media_download": [],
+                "special_options": [],
+            },
+            "bili": {
+                "content": ["视频", "UP 主视频", "UP 主资料", "粉丝/关注/动态"],
+                "comments": True,
+                "sub_comments": True,
+                "media_download": ["视频"],
+                "special_options": ["搜索时间范围", "每日上限", "视频清晰度", "UP 主资料模式"],
+            },
+            "wb": {
+                "content": ["微博", "视频类搜索结果", "用户主页"],
+                "comments": True,
+                "sub_comments": False,
+                "media_download": ["图片"],
+                "special_options": ["搜索类型", "长文全文"],
+            },
+            "tieba": {
+                "content": ["帖子", "指定贴吧帖子", "用户主页帖子"],
+                "comments": True,
+                "sub_comments": True,
+                "media_download": [],
+                "special_options": ["贴吧名称"],
+            },
+            "zhihu": {
+                "content": ["回答", "文章", "视频信息", "创作者资料"],
+                "comments": True,
+                "sub_comments": True,
+                "media_download": [],
+                "special_options": [],
+            },
+        },
+        "xhs_sort_types": [
+            {"value": "general", "label": "综合排序"},
+            {"value": "popularity_descending", "label": "最热优先"},
+            {"value": "time_descending", "label": "最新发布"},
+        ],
+        "douyin_publish_times": [
+            {"value": 0, "label": "不限时间"},
+            {"value": 1, "label": "一天内"},
+            {"value": 7, "label": "一周内"},
+            {"value": 180, "label": "半年内"},
+        ],
+        "weibo_search_types": [
+            {"value": "default", "label": "综合"},
+            {"value": "real_time", "label": "实时"},
+            {"value": "popular", "label": "热门"},
+            {"value": "video", "label": "视频"},
+        ],
+        "bili_search_modes": [
+            {"value": "normal", "label": "普通搜索"},
+            {"value": "all_in_time_range", "label": "时间范围搜索"},
+            {"value": "daily_limit_in_time_range", "label": "按日限额搜索"},
+        ],
+        "bili_quality_options": [
+            {"value": 16, "label": "360p"},
+            {"value": 32, "label": "480p"},
+            {"value": 64, "label": "720p"},
+            {"value": 80, "label": "1080p"},
+            {"value": 112, "label": "1080p 高码率"},
+            {"value": 116, "label": "1080p60"},
+            {"value": 120, "label": "4K"},
         ],
     }
 

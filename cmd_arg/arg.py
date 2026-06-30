@@ -216,6 +216,24 @@ async def parse_cmd(argv: Optional[Sequence[str]] = None):
                 show_default=True,
             ),
         ] = str(config.ENABLE_GET_SUB_COMMENTS),
+        enable_media: Annotated[
+            str,
+            typer.Option(
+                "--enable_media",
+                help="Whether to crawl image/video resources, supports yes/true/t/y/1 or no/false/f/n/0",
+                rich_help_panel="Media Configuration",
+                show_default=True,
+            ),
+        ] = str(config.ENABLE_GET_MEIDAS),
+        enable_wordcloud: Annotated[
+            str,
+            typer.Option(
+                "--enable_wordcloud",
+                help="Whether to generate comment word clouds after crawling, supports yes/true/t/y/1 or no/false/f/n/0",
+                rich_help_panel="Media Configuration",
+                show_default=True,
+            ),
+        ] = str(config.ENABLE_GET_WORDCLOUD),
         headless: Annotated[
             str,
             typer.Option(
@@ -225,6 +243,51 @@ async def parse_cmd(argv: Optional[Sequence[str]] = None):
                 show_default=True,
             ),
         ] = str(config.HEADLESS),
+        enable_cdp_mode: Annotated[
+            str,
+            typer.Option(
+                "--enable_cdp_mode",
+                help="Whether to control a local Chrome/Edge browser through CDP, supports yes/true/t/y/1 or no/false/f/n/0",
+                rich_help_panel="Runtime Configuration",
+                show_default=True,
+            ),
+        ] = str(config.ENABLE_CDP_MODE),
+        cdp_connect_existing: Annotated[
+            str,
+            typer.Option(
+                "--cdp_connect_existing",
+                help="Whether to connect to an existing remote-debugging browser instance, supports yes/true/t/y/1 or no/false/f/n/0",
+                rich_help_panel="Runtime Configuration",
+                show_default=True,
+            ),
+        ] = str(config.CDP_CONNECT_EXISTING),
+        save_login_state: Annotated[
+            str,
+            typer.Option(
+                "--save_login_state",
+                help="Whether to save browser login state, supports yes/true/t/y/1 or no/false/f/n/0",
+                rich_help_panel="Runtime Configuration",
+                show_default=True,
+            ),
+        ] = str(config.SAVE_LOGIN_STATE),
+        xhs_international: Annotated[
+            str,
+            typer.Option(
+                "--xhs_international",
+                help="Whether to use RedNote international endpoints for Xiaohongshu, supports yes/true/t/y/1 or no/false/f/n/0",
+                rich_help_panel="Runtime Configuration",
+                show_default=True,
+            ),
+        ] = str(config.XHS_INTERNATIONAL),
+        disable_ssl_verify: Annotated[
+            str,
+            typer.Option(
+                "--disable_ssl_verify",
+                help="Whether to disable SSL certificate verification, supports yes/true/t/y/1 or no/false/f/n/0",
+                rich_help_panel="Runtime Configuration",
+                show_default=True,
+            ),
+        ] = str(config.DISABLE_SSL_VERIFY),
         save_data_option: Annotated[
             SaveDataOptionEnum,
             typer.Option(
@@ -291,6 +354,14 @@ async def parse_cmd(argv: Optional[Sequence[str]] = None):
                 rich_help_panel="Performance Configuration",
             ),
         ] = config.MAX_CONCURRENCY_NUM,
+        sleep_seconds: Annotated[
+            int,
+            typer.Option(
+                "--sleep_seconds",
+                help="Fixed crawl interval in seconds",
+                rich_help_panel="Performance Configuration",
+            ),
+        ] = config.CRAWLER_MAX_SLEEP_SEC,
         save_data_path: Annotated[
             str,
             typer.Option(
@@ -332,12 +403,135 @@ async def parse_cmd(argv: Optional[Sequence[str]] = None):
                 rich_help_panel="Proxy Configuration",
             ),
         ] = config.STATIC_PROXY_URL,
+        xhs_sort_type: Annotated[
+            str,
+            typer.Option(
+                "--xhs_sort_type",
+                help="Xiaohongshu search sort type (general | popularity_descending | time_descending)",
+                rich_help_panel="Platform Configuration",
+            ),
+        ] = config.SORT_TYPE,
+        douyin_publish_time: Annotated[
+            int,
+            typer.Option(
+                "--douyin_publish_time",
+                help="Douyin publish time filter (0=unlimited | 1=one day | 7=one week | 180=six months)",
+                rich_help_panel="Platform Configuration",
+            ),
+        ] = config.PUBLISH_TIME_TYPE,
+        weibo_search_type: Annotated[
+            str,
+            typer.Option(
+                "--weibo_search_type",
+                help="Weibo search type (default | real_time | popular | video)",
+                rich_help_panel="Platform Configuration",
+            ),
+        ] = config.WEIBO_SEARCH_TYPE,
+        enable_weibo_full_text: Annotated[
+            str,
+            typer.Option(
+                "--enable_weibo_full_text",
+                help="Whether to fetch full Weibo text when the post is truncated, supports yes/true/t/y/1 or no/false/f/n/0",
+                rich_help_panel="Platform Configuration",
+                show_default=True,
+            ),
+        ] = str(config.ENABLE_WEIBO_FULL_TEXT),
+        tieba_names: Annotated[
+            str,
+            typer.Option(
+                "--tieba_names",
+                help="Tieba forum names to crawl in search mode, separated by commas",
+                rich_help_panel="Platform Configuration",
+            ),
+        ] = "",
+        bili_search_mode: Annotated[
+            str,
+            typer.Option(
+                "--bili_search_mode",
+                help="Bilibili search mode (normal | all_in_time_range | daily_limit_in_time_range)",
+                rich_help_panel="Platform Configuration",
+            ),
+        ] = config.BILI_SEARCH_MODE,
+        bili_start_day: Annotated[
+            str,
+            typer.Option(
+                "--bili_start_day",
+                help="Bilibili search start day in YYYY-MM-DD format",
+                rich_help_panel="Platform Configuration",
+            ),
+        ] = config.START_DAY,
+        bili_end_day: Annotated[
+            str,
+            typer.Option(
+                "--bili_end_day",
+                help="Bilibili search end day in YYYY-MM-DD format",
+                rich_help_panel="Platform Configuration",
+            ),
+        ] = config.END_DAY,
+        bili_max_notes_per_day: Annotated[
+            int,
+            typer.Option(
+                "--bili_max_notes_per_day",
+                help="Maximum Bilibili videos/posts to crawl per day in time-range mode",
+                rich_help_panel="Platform Configuration",
+            ),
+        ] = config.MAX_NOTES_PER_DAY,
+        bili_qn: Annotated[
+            int,
+            typer.Option(
+                "--bili_qn",
+                help="Bilibili video quality qn (16/32/64/80/112/116/120)",
+                rich_help_panel="Platform Configuration",
+            ),
+        ] = config.BILI_QN,
+        bili_creator_mode: Annotated[
+            str,
+            typer.Option(
+                "--bili_creator_mode",
+                help="Whether creator mode crawls creator videos; false crawls profile/fans/followings/dynamics details",
+                rich_help_panel="Platform Configuration",
+                show_default=True,
+            ),
+        ] = str(config.CREATOR_MODE),
+        bili_start_contacts_page: Annotated[
+            int,
+            typer.Option(
+                "--bili_start_contacts_page",
+                help="Bilibili creator contacts start page",
+                rich_help_panel="Platform Configuration",
+            ),
+        ] = config.START_CONTACTS_PAGE,
+        bili_max_contacts_count: Annotated[
+            int,
+            typer.Option(
+                "--bili_max_contacts_count",
+                help="Maximum Bilibili creator fans/followings count",
+                rich_help_panel="Platform Configuration",
+            ),
+        ] = config.CRAWLER_MAX_CONTACTS_COUNT_SINGLENOTES,
+        bili_max_dynamics_count: Annotated[
+            int,
+            typer.Option(
+                "--bili_max_dynamics_count",
+                help="Maximum Bilibili creator dynamics count",
+                rich_help_panel="Platform Configuration",
+            ),
+        ] = config.CRAWLER_MAX_DYNAMICS_COUNT_SINGLENOTES,
     ) -> SimpleNamespace:
         """MediaCrawler 命令行入口"""
 
         enable_comment = _to_bool(get_comment)
         enable_sub_comment = _to_bool(get_sub_comment)
+        enable_media_value = _to_bool(enable_media)
+        enable_wordcloud_value = _to_bool(enable_wordcloud)
         enable_headless = _to_bool(headless)
+        enable_cdp_mode_value = _to_bool(enable_cdp_mode)
+        cdp_connect_existing_value = _to_bool(cdp_connect_existing)
+        save_login_state_value = _to_bool(save_login_state)
+        xhs_international_value = _to_bool(xhs_international)
+        disable_ssl_verify_value = _to_bool(disable_ssl_verify)
+        enable_weibo_full_text_value = _to_bool(enable_weibo_full_text)
+        bili_creator_mode_value = _to_bool(bili_creator_mode)
         enable_ip_proxy_value = _to_bool(enable_ip_proxy)
         init_db_value = init_db.value if init_db else None
 
@@ -353,18 +547,43 @@ async def parse_cmd(argv: Optional[Sequence[str]] = None):
         config.KEYWORDS = keywords
         config.ENABLE_GET_COMMENTS = enable_comment
         config.ENABLE_GET_SUB_COMMENTS = enable_sub_comment
+        config.ENABLE_GET_MEIDAS = enable_media_value
+        config.ENABLE_GET_WORDCLOUD = enable_wordcloud_value
         config.HEADLESS = enable_headless
         config.CDP_HEADLESS = enable_headless
+        config.ENABLE_CDP_MODE = enable_cdp_mode_value
+        config.CDP_CONNECT_EXISTING = cdp_connect_existing_value
+        config.SAVE_LOGIN_STATE = save_login_state_value
+        config.XHS_INTERNATIONAL = xhs_international_value
+        config.DISABLE_SSL_VERIFY = disable_ssl_verify_value
         config.SAVE_DATA_OPTION = save_data_option.value
         config.COOKIES = cookies
         config.CRAWLER_MAX_COMMENTS_COUNT_SINGLENOTES = max_comments_count_singlenotes
         config.CRAWLER_MAX_NOTES_COUNT = crawler_max_notes_count
         config.MAX_CONCURRENCY_NUM = max_concurrency_num
+        config.CRAWLER_MAX_SLEEP_SEC = sleep_seconds
         config.SAVE_DATA_PATH = save_data_path
         config.ENABLE_IP_PROXY = enable_ip_proxy_value
         config.IP_PROXY_POOL_COUNT = ip_proxy_pool_count
         config.IP_PROXY_PROVIDER_NAME = ip_proxy_provider_name
         config.STATIC_PROXY_URL = static_proxy_url
+        config.SORT_TYPE = xhs_sort_type
+        config.PUBLISH_TIME_TYPE = douyin_publish_time
+        config.WEIBO_SEARCH_TYPE = weibo_search_type
+        config.ENABLE_WEIBO_FULL_TEXT = enable_weibo_full_text_value
+        if tieba_names:
+            config.TIEBA_NAME_LIST = [
+                name.strip() for name in tieba_names.split(",") if name.strip()
+            ]
+        config.BILI_SEARCH_MODE = bili_search_mode
+        config.START_DAY = bili_start_day
+        config.END_DAY = bili_end_day
+        config.MAX_NOTES_PER_DAY = bili_max_notes_per_day
+        config.BILI_QN = bili_qn
+        config.CREATOR_MODE = bili_creator_mode_value
+        config.START_CONTACTS_PAGE = bili_start_contacts_page
+        config.CRAWLER_MAX_CONTACTS_COUNT_SINGLENOTES = bili_max_contacts_count
+        config.CRAWLER_MAX_DYNAMICS_COUNT_SINGLENOTES = bili_max_dynamics_count
 
         # Set platform-specific ID lists for detail/creator mode
         if specified_id_list:
@@ -409,12 +628,33 @@ async def parse_cmd(argv: Optional[Sequence[str]] = None):
             keywords=config.KEYWORDS,
             get_comment=config.ENABLE_GET_COMMENTS,
             get_sub_comment=config.ENABLE_GET_SUB_COMMENTS,
+            enable_media=config.ENABLE_GET_MEIDAS,
+            enable_wordcloud=config.ENABLE_GET_WORDCLOUD,
             headless=config.HEADLESS,
+            enable_cdp_mode=config.ENABLE_CDP_MODE,
+            cdp_connect_existing=config.CDP_CONNECT_EXISTING,
+            save_login_state=config.SAVE_LOGIN_STATE,
+            xhs_international=config.XHS_INTERNATIONAL,
+            disable_ssl_verify=config.DISABLE_SSL_VERIFY,
             save_data_option=config.SAVE_DATA_OPTION,
             init_db=init_db_value,
             cookies=config.COOKIES,
             specified_id=specified_id,
             creator_id=creator_id,
+            xhs_sort_type=config.SORT_TYPE,
+            douyin_publish_time=config.PUBLISH_TIME_TYPE,
+            weibo_search_type=config.WEIBO_SEARCH_TYPE,
+            enable_weibo_full_text=config.ENABLE_WEIBO_FULL_TEXT,
+            tieba_names=tieba_names,
+            bili_search_mode=config.BILI_SEARCH_MODE,
+            bili_start_day=config.START_DAY,
+            bili_end_day=config.END_DAY,
+            bili_max_notes_per_day=config.MAX_NOTES_PER_DAY,
+            bili_qn=config.BILI_QN,
+            bili_creator_mode=config.CREATOR_MODE,
+            bili_start_contacts_page=config.START_CONTACTS_PAGE,
+            bili_max_contacts_count=config.CRAWLER_MAX_CONTACTS_COUNT_SINGLENOTES,
+            bili_max_dynamics_count=config.CRAWLER_MAX_DYNAMICS_COUNT_SINGLENOTES,
         )
 
     command = typer.main.get_command(app)

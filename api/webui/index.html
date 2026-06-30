@@ -2,16 +2,711 @@
 <html lang="zh-CN">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/vite.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>MediaCrawler - Command Center</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-    <script type="module" crossorigin src="/assets/index-DvClRayq.js"></script>
-    <link rel="stylesheet" crossorigin href="/assets/index-OiBmsgXF.css">
+    <title>MediaCrawler 工作台</title>
+    <link rel="icon" type="image/svg+xml" href="/static/vite.svg" />
+    <link rel="stylesheet" href="/static/app.css" />
   </head>
   <body>
-    <div id="root"></div>
+    <div id="app" class="shell">
+      <aside class="sidebar" aria-label="主导航">
+        <div class="brand">
+          <div class="brand-mark">MC</div>
+          <div>
+            <strong>MediaCrawler</strong>
+            <span>采集工作台</span>
+          </div>
+        </div>
+
+        <nav class="nav">
+          <button class="nav-item is-active" data-section="tasks" type="button">
+            <span class="nav-icon" data-icon="clipboard"></span>
+            创建任务
+          </button>
+          <button class="nav-item" data-section="taskListPage" type="button">
+            <span class="nav-icon" data-icon="folder"></span>
+            任务列表
+          </button>
+          <button class="nav-item" data-section="progress" type="button">
+            <span class="nav-icon" data-icon="activity"></span>
+            进度
+          </button>
+          <button class="nav-item" data-section="results" type="button">
+            <span class="nav-icon" data-icon="database"></span>
+            结果
+          </button>
+          <button class="nav-item" data-section="settings" type="button">
+            <span class="nav-icon" data-icon="settings"></span>
+            设置
+          </button>
+        </nav>
+
+        <div class="sidebar-panel">
+          <span class="panel-label">当前任务</span>
+          <strong id="sideStatus">检查中</strong>
+          <span id="sideMeta">等待服务响应</span>
+        </div>
+      </aside>
+
+      <main class="main">
+        <header class="topbar">
+          <div>
+            <p class="eyebrow">内容采集工作台</p>
+            <h1>按平台创建任务，跑完直接拿结果</h1>
+          </div>
+          <div class="top-actions">
+            <button id="envCheckBtn" class="button button-secondary" type="button">
+              <span data-icon="shield"></span>
+              检查环境
+            </button>
+          </div>
+        </header>
+
+        <section id="tasks" class="workspace is-active">
+          <div class="status-strip">
+            <article>
+              <span>现在状态</span>
+              <strong id="heroStatus">准备就绪</strong>
+              <small id="heroRuntime">还没有开始任务</small>
+            </article>
+            <article>
+              <span>结果保存到</span>
+              <strong id="dataRootLabel">data 目录</strong>
+              <small id="dataRootPath">等待读取</small>
+            </article>
+            <article>
+              <span>已产出</span>
+              <strong id="resultCountLabel">0 个文件</strong>
+              <small id="resultKindLabel">数据 0 / 图片 0 / 视频 0</small>
+            </article>
+          </div>
+
+          <div class="task-layout">
+            <section class="panel task-library">
+              <div class="panel-head">
+                <div>
+                  <p class="eyebrow">任务菜单</p>
+                  <h2>先选平台和任务</h2>
+                </div>
+              </div>
+              <div class="menu-stack">
+                <select id="platformSelect" class="is-hidden"></select>
+                <select id="templateSelect" class="is-hidden"></select>
+                <div id="platformGrid" class="platform-grid"></div>
+                <div id="taskTemplates" class="template-list"></div>
+                <details class="details-box capability-box">
+                  <summary>当前平台能采什么</summary>
+                  <div id="capabilityList" class="capability-list"></div>
+                </details>
+              </div>
+            </section>
+
+            <div class="task-main-stack">
+            <section class="panel task-editor">
+              <div class="panel-head">
+                <div>
+                  <p class="eyebrow">创建任务</p>
+                  <h2>这次要采什么</h2>
+                </div>
+                <span id="commandPreview" class="command-chip">准备运行</span>
+              </div>
+
+              <form id="crawlerForm" class="form-grid">
+                <div class="field">
+                  <label for="taskName">任务名称</label>
+                  <input id="taskName" type="text" value="小红书关键词采集" />
+                </div>
+
+                <div class="field">
+                  <label for="taskRemark">备注</label>
+                  <input id="taskRemark" type="text" placeholder="比如：竞品评论、达人主页、618 活动素材" />
+                </div>
+
+                <div class="field">
+                  <label for="crawlerType">采集方式</label>
+                  <select id="crawlerType" name="crawler_type">
+                    <option value="search">按关键词找内容</option>
+                    <option value="detail">按链接或 ID 采内容</option>
+                    <option value="creator">采作者主页内容</option>
+                  </select>
+                </div>
+
+                <div class="field">
+                  <label for="loginType">登录方式</label>
+                  <select id="loginType" name="login_type">
+                    <option value="qrcode">扫码登录</option>
+                    <option value="cookie">粘贴 Cookie</option>
+                    <option value="phone">手机号登录</option>
+                  </select>
+                </div>
+
+                <div id="keywordsField" class="field field-full">
+                  <label for="keywords">搜索词</label>
+                  <textarea id="keywords" rows="3" placeholder="多个词用英文逗号隔开，比如：露营,亲子旅行">编程副业,编程兼职</textarea>
+                </div>
+
+                <div id="specifiedField" class="field field-full is-hidden">
+                  <label for="specifiedIds">内容链接或 ID</label>
+                  <textarea id="specifiedIds" rows="3" placeholder="可以粘贴多个链接或 ID，用英文逗号隔开"></textarea>
+                </div>
+
+                <div id="creatorField" class="field field-full is-hidden">
+                  <label for="creatorIds">作者主页链接或 ID</label>
+                  <textarea id="creatorIds" rows="3" placeholder="可以粘贴多个作者主页链接或 ID，用英文逗号隔开"></textarea>
+                </div>
+
+                <div class="field">
+                  <label for="maxNotes">最多采多少条</label>
+                  <input id="maxNotes" type="number" min="1" max="10000" value="20" />
+                </div>
+
+                <div class="field">
+                  <label for="maxComments">每条最多评论</label>
+                  <input id="maxComments" type="number" min="1" max="10000" value="10" />
+                </div>
+
+                <div class="field">
+                  <label for="startPage">从第几页开始</label>
+                  <input id="startPage" type="number" min="1" value="1" />
+                </div>
+
+                <div class="field">
+                  <label for="saveOption">保存方式</label>
+                  <select id="saveOption">
+                    <option value="excel">Excel 文件，跑完下载</option>
+                    <option value="csv">CSV 文件，跑完下载</option>
+                    <option value="jsonl">JSONL 源数据</option>
+                    <option value="json">JSON 文件</option>
+                    <option value="sqlite">SQLite 本地库，随任务生成</option>
+                    <option value="db">MySQL 数据库</option>
+                    <option value="postgres">PostgreSQL 数据库</option>
+                    <option value="mongodb">MongoDB 数据库</option>
+                  </select>
+                </div>
+
+                <div class="field field-full">
+                  <label for="cookies">Cookie</label>
+                  <textarea id="cookies" rows="2" placeholder="只有选择“粘贴 Cookie”时才需要填"></textarea>
+                </div>
+              </form>
+
+              <div class="option-band check-list">
+                <label class="check-row">
+                  <input id="enableCommentsBtn" type="checkbox" data-check-toggle="enableComments" checked />
+                  <span><strong>主评论</strong><small>采集内容下的一级评论</small></span>
+                </label>
+                <label class="check-row">
+                  <input id="enableSubCommentsBtn" type="checkbox" data-check-toggle="enableSubComments" />
+                  <span><strong>二级评论</strong><small>评论里的回复，耗时更长</small></span>
+                </label>
+                <label class="check-row">
+                  <input id="enableMediaBtn" type="checkbox" data-check-toggle="enableMedia" />
+                  <span><strong>图片 / 视频</strong><small>下载素材文件</small></span>
+                </label>
+                <label class="check-row">
+                  <input id="enableWordcloudBtn" type="checkbox" data-check-toggle="enableWordcloud" />
+                  <span><strong>评论词云</strong><small>需要 JSON 或 JSONL</small></span>
+                </label>
+              </div>
+
+              <details class="details-box" open>
+                <summary>当前平台专项设置</summary>
+                <div id="platformOptions" class="platform-options">
+                  <div class="platform-option" data-platform-option="xhs">
+                    <div class="field">
+                      <label for="xhsSortType">排序</label>
+                      <select id="xhsSortType">
+                        <option value="general">综合排序</option>
+                        <option value="popularity_descending" selected>最热优先</option>
+                        <option value="time_descending">最新发布</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <div class="platform-option" data-platform-option="dy">
+                    <div class="field">
+                      <label for="douyinPublishTime">发布时间</label>
+                      <select id="douyinPublishTime">
+                        <option value="0">不限时间</option>
+                        <option value="1">一天内</option>
+                        <option value="7">一周内</option>
+                        <option value="180">半年内</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <div class="platform-option" data-platform-option="wb">
+                    <div class="field">
+                      <label for="weiboSearchType">搜索类型</label>
+                      <select id="weiboSearchType">
+                        <option value="default">综合</option>
+                        <option value="real_time">实时</option>
+                        <option value="popular">热门</option>
+                        <option value="video">视频</option>
+                      </select>
+                    </div>
+                    <label class="check-row compact-row">
+                      <input id="enableWeiboFullTextBtn" type="checkbox" data-check-toggle="enableWeiboFullText" checked />
+                      <span><strong>长文全文</strong><small>长微博补抓全文</small></span>
+                    </label>
+                  </div>
+
+                  <div class="platform-option" data-platform-option="tieba">
+                    <div class="field field-full">
+                      <label for="tiebaNames">贴吧名称</label>
+                      <textarea id="tiebaNames" rows="2" placeholder="按贴吧名称批量抓帖，多个贴吧用英文逗号隔开"></textarea>
+                    </div>
+                  </div>
+
+                  <div class="platform-option platform-option-wide" data-platform-option="bili">
+                    <div class="field">
+                      <label for="biliSearchMode">搜索模式</label>
+                      <select id="biliSearchMode">
+                        <option value="normal">普通搜索</option>
+                        <option value="all_in_time_range">按时间范围</option>
+                        <option value="daily_limit_in_time_range">按天限额</option>
+                      </select>
+                    </div>
+                    <div class="field">
+                      <label for="biliQn">视频清晰度</label>
+                      <select id="biliQn">
+                        <option value="16">360p</option>
+                        <option value="32">480p</option>
+                        <option value="64">720p</option>
+                        <option value="80" selected>1080p</option>
+                        <option value="112">1080p 高码率</option>
+                        <option value="116">1080p60</option>
+                        <option value="120">4K</option>
+                      </select>
+                    </div>
+                    <div class="field">
+                      <label for="biliStartDay">开始日期</label>
+                      <input id="biliStartDay" type="date" value="2024-01-01" />
+                    </div>
+                    <div class="field">
+                      <label for="biliEndDay">结束日期</label>
+                      <input id="biliEndDay" type="date" value="2024-01-01" />
+                    </div>
+                    <div class="field">
+                      <label for="biliMaxNotesPerDay">每日上限</label>
+                      <input id="biliMaxNotesPerDay" type="number" min="1" max="10000" value="1" />
+                    </div>
+                    <div class="field">
+                      <label for="biliStartContactsPage">粉丝/关注起始页</label>
+                      <input id="biliStartContactsPage" type="number" min="1" max="10000" value="1" />
+                    </div>
+                    <div class="field">
+                      <label for="biliMaxContactsCount">粉丝/关注上限</label>
+                      <input id="biliMaxContactsCount" type="number" min="1" max="10000" value="100" />
+                    </div>
+                    <div class="field">
+                      <label for="biliMaxDynamicsCount">动态上限</label>
+                      <input id="biliMaxDynamicsCount" type="number" min="1" max="10000" value="50" />
+                    </div>
+                    <label class="check-row compact-row">
+                      <input id="biliCreatorModeBtn" type="checkbox" data-check-toggle="biliCreatorMode" checked />
+                      <span><strong>UP 主视频</strong><small>关闭后采资料、粉丝、关注、动态</small></span>
+                    </label>
+                  </div>
+
+                  <div class="platform-option" data-platform-option="ks">
+                    <div class="empty">快手使用通用任务即可：视频详情、评论、作者主页视频。</div>
+                  </div>
+                  <div class="platform-option" data-platform-option="zhihu">
+                    <div class="empty">知乎使用通用任务即可：回答、文章、视频信息、评论、作者资料。</div>
+                  </div>
+                </div>
+              </details>
+
+              <details id="taskStorageDetails" class="details-box storage-box" open>
+                <summary>保存到哪里</summary>
+                <div class="storage-settings">
+                  <div class="field field-full">
+                    <label for="saveDataPath">保存目录</label>
+                    <input id="saveDataPath" type="text" placeholder="留空则自动放到 data/tasks/当前任务ID" />
+                    <small>每个任务都会有自己的目录；自定义目录也会自动追加任务 ID，避免结果混在一起。</small>
+                  </div>
+
+                  <div class="field">
+                    <label for="resultRunMode">同一任务再次运行</label>
+                    <select id="resultRunMode">
+                      <option value="incremental">增量保留，新结果追加到任务下</option>
+                      <option value="overwrite">覆盖上一次，先清空旧结果</option>
+                    </select>
+                  </div>
+
+                  <div id="storageHint" class="notice storage-hint">
+                    跑完后在“结果”页选择任务，可预览内容、图片/视频，并按需要导出 Excel、CSV 或源数据。
+                  </div>
+
+                  <div id="sqliteStorageHint" class="notice storage-hint is-hidden">
+                    SQLite 不需要账号密码。任务运行时会在任务目录里生成 sqlite_tables.db，结果页会提供下载。
+                  </div>
+
+                  <div id="taskDbConfig" class="task-db-config is-hidden">
+                    <div class="db-config-head">
+                      <div>
+                        <strong>数据库连接</strong>
+                        <span>这组账号只跟当前任务一起保存。MySQL / PostgreSQL 首次使用先初始化表，MongoDB 会自动建集合。</span>
+                      </div>
+                      <button id="initDbBtn" class="button button-secondary" type="button">
+                        <span data-icon="database"></span>
+                        初始化表
+                      </button>
+                    </div>
+                    <div class="database-tabs">
+                      <button class="database-tab is-active" data-db-tab="mysql" type="button">MySQL</button>
+                      <button class="database-tab" data-db-tab="postgres" type="button">PostgreSQL</button>
+                      <button class="database-tab" data-db-tab="mongodb" type="button">MongoDB</button>
+                    </div>
+                    <div class="db-panel is-active" data-db-panel="mysql">
+                      <div class="form-grid">
+                        <div class="field"><label for="mysqlHost">主机</label><input id="mysqlHost" value="localhost" /></div>
+                        <div class="field"><label for="mysqlPort">端口</label><input id="mysqlPort" type="number" value="3306" /></div>
+                        <div class="field"><label for="mysqlUser">账号</label><input id="mysqlUser" value="root" /></div>
+                        <div class="field"><label for="mysqlPassword">密码</label><input id="mysqlPassword" type="password" value="123456" /></div>
+                        <div class="field field-full"><label for="mysqlDatabase">数据库名</label><input id="mysqlDatabase" value="media_crawler" /></div>
+                      </div>
+                    </div>
+                    <div class="db-panel" data-db-panel="postgres">
+                      <div class="form-grid">
+                        <div class="field"><label for="postgresHost">主机</label><input id="postgresHost" value="localhost" /></div>
+                        <div class="field"><label for="postgresPort">端口</label><input id="postgresPort" type="number" value="5432" /></div>
+                        <div class="field"><label for="postgresUser">账号</label><input id="postgresUser" value="postgres" /></div>
+                        <div class="field"><label for="postgresPassword">密码</label><input id="postgresPassword" type="password" value="123456" /></div>
+                        <div class="field field-full"><label for="postgresDatabase">数据库名</label><input id="postgresDatabase" value="media_crawler" /></div>
+                      </div>
+                    </div>
+                    <div class="db-panel" data-db-panel="mongodb">
+                      <div class="form-grid">
+                        <div class="field"><label for="mongodbHost">主机</label><input id="mongodbHost" value="localhost" /></div>
+                        <div class="field"><label for="mongodbPort">端口</label><input id="mongodbPort" type="number" value="27017" /></div>
+                        <div class="field"><label for="mongodbUser">账号</label><input id="mongodbUser" /></div>
+                        <div class="field"><label for="mongodbPassword">密码</label><input id="mongodbPassword" type="password" /></div>
+                        <div class="field field-full"><label for="mongodbDatabase">数据库名</label><input id="mongodbDatabase" value="media_crawler" /></div>
+                      </div>
+                      <div class="notice">MongoDB 不需要点初始化表，采集时会自动创建集合。</div>
+                    </div>
+                  </div>
+                </div>
+              </details>
+
+              <div class="task-actions">
+                <button id="saveTaskBtn" class="button button-secondary" type="button">
+                  <span data-icon="save"></span>
+                  保存到任务列表
+                </button>
+                <button id="startCurrentBtn" class="button button-primary" type="button">
+                  <span data-icon="play"></span>
+                  立即运行
+                </button>
+              </div>
+            </section>
+
+            </div>
+          </div>
+        </section>
+
+        <section id="taskListPage" class="workspace">
+          <section class="panel">
+            <div class="panel-head">
+              <div>
+                <p class="eyebrow">任务列表</p>
+                <h2>保存的任务都在这里</h2>
+              </div>
+              <div class="filters task-list-toolbar">
+                <input id="taskSearchFilter" class="small-input" type="search" placeholder="搜任务名 / 备注" />
+                <select id="taskPlatformFilter" class="small-select">
+                  <option value="">全部平台</option>
+                </select>
+                <select id="taskStatusFilter" class="small-select">
+                  <option value="">全部状态</option>
+                  <option value="saved">已保存</option>
+                  <option value="queued">排队中</option>
+                  <option value="running">运行中</option>
+                  <option value="completed">已完成</option>
+                  <option value="error">失败</option>
+                  <option value="stopped">已停止</option>
+                </select>
+                <button id="refreshTasksBtn" class="button button-secondary" type="button">
+                  <span data-icon="refresh"></span>
+                  刷新
+                </button>
+              </div>
+            </div>
+            <div id="taskList" class="task-list task-list-page"></div>
+          </section>
+        </section>
+
+        <section id="progress" class="workspace">
+          <div class="grid grid-progress">
+            <section class="panel">
+              <div class="panel-head">
+                <div>
+                  <p class="eyebrow">运行概况</p>
+                  <h2>多任务队列</h2>
+                </div>
+                <span id="statusPill" class="status-pill">准备就绪</span>
+              </div>
+              <div class="status-board">
+                <div>
+                  <span>运行中</span>
+                  <strong id="statusRunningCount">0</strong>
+                </div>
+                <div>
+                  <span>排队中</span>
+                  <strong id="statusQueuedCount">0</strong>
+                </div>
+                <div>
+                  <span>今日完成</span>
+                  <strong id="statusCompletedCount">0</strong>
+                </div>
+                <div>
+                  <span>并发上限</span>
+                  <strong id="statusParallelCount">3</strong>
+                </div>
+              </div>
+              <div id="runList" class="run-list"></div>
+            </section>
+
+            <section class="panel panel-wide">
+              <div class="panel-head">
+                <div>
+                  <p class="eyebrow">任务详情</p>
+                  <h2 id="selectedRunTitle">实时日志</h2>
+                </div>
+                <div class="task-card-actions">
+                  <button id="showAllLogsBtn" class="button button-secondary" type="button">全部日志</button>
+                  <button id="stopSelectedBtn" class="button button-secondary" type="button">停止选中任务</button>
+                  <button id="clearLogsBtn" class="icon-button" type="button" title="清空日志">
+                    <span data-icon="trash"></span>
+                  </button>
+                </div>
+              </div>
+              <div id="selectedRunMeta" class="preview-meta">选择左侧任务后查看单任务日志；不选择时显示全部日志。</div>
+              <div id="logStream" class="log-stream" aria-live="polite"></div>
+            </section>
+          </div>
+        </section>
+
+        <section id="results" class="workspace">
+          <div class="grid grid-results">
+            <section class="panel result-filter-panel">
+              <div class="panel-head">
+                <div>
+                  <p class="eyebrow">结果中心</p>
+                  <h2>按任务拿结果</h2>
+                </div>
+                <button id="refreshDataBtn" class="button button-secondary" type="button">
+                  <span data-icon="refresh"></span>
+                  刷新
+                </button>
+              </div>
+
+              <div class="filters result-filters">
+                <div class="field">
+                  <label for="resultTaskSelect">选择任务</label>
+                  <select id="resultTaskSelect">
+                    <option value="">请选择任务</option>
+                  </select>
+                </div>
+                <div id="resultTaskSummary" class="result-task-summary">
+                  选择任务后，这里会显示该任务的内容、评论、媒体和源文件。
+                </div>
+                <select id="dataPlatformFilter">
+                  <option value="">按平台筛选任务</option>
+                </select>
+                <input id="resultTaskSearch" class="is-hidden" type="search" placeholder="搜索任务名称或备注" />
+                <select id="dataTaskFilter" class="is-hidden">
+                  <option value="">请选择任务</option>
+                </select>
+                <select id="dataKindFilter" class="is-hidden">
+                  <option value="">全部结果</option>
+                  <option value="data">数据表</option>
+                  <option value="media">图片/视频</option>
+                  <option value="image">图片</option>
+                  <option value="video">视频</option>
+                </select>
+                <select id="dataTypeFilter" class="is-hidden">
+                  <option value="">全部格式</option>
+                  <option value="jsonl">JSONL</option>
+                  <option value="json">JSON</option>
+                  <option value="csv">CSV</option>
+                  <option value="xlsx">Excel</option>
+                  <option value="mp4">MP4</option>
+                  <option value="jpg">JPG</option>
+                  <option value="png">PNG</option>
+                  <option value="webp">WEBP</option>
+                </select>
+              </div>
+
+              <div id="resultTaskList" class="result-task-list"></div>
+            </section>
+
+            <section class="panel panel-wide result-workspace">
+              <div class="panel-head">
+                <div>
+                  <p class="eyebrow">任务结果集</p>
+                  <h2 id="resultTitle">全部结果</h2>
+                </div>
+                <div class="export-actions">
+                  <button class="button button-secondary" type="button" data-export-format="xlsx">导出 Excel</button>
+                  <button class="button button-secondary" type="button" data-export-format="csv">导出 CSV</button>
+                  <button class="button button-secondary" type="button" data-export-format="jsonl">导出源数据</button>
+                </div>
+              </div>
+
+              <div id="dataStats" class="data-stats result-summary"></div>
+
+              <div class="result-tabs">
+                <button class="result-tab is-active" type="button" data-result-tab="contents">内容</button>
+                <button class="result-tab" type="button" data-result-tab="comments">评论</button>
+                <button class="result-tab" type="button" data-result-tab="resources">图片/视频</button>
+                <button class="result-tab" type="button" data-result-tab="files">源文件</button>
+              </div>
+
+              <div id="contentList" class="result-pane content-list is-active"></div>
+              <div id="commentList" class="result-pane comment-list"></div>
+              <div id="resourceGrid" class="result-pane resource-grid"></div>
+              <div id="fileList" class="result-pane file-list data-file-list"></div>
+
+              <div class="result-preview-panel">
+                <div class="preview-head">
+                  <div>
+                    <p class="eyebrow">预览与下载</p>
+                    <h2 id="previewTitle">选择一个结果</h2>
+                  </div>
+                <a id="downloadLink" class="button button-secondary is-disabled" href="#" target="_blank" rel="noreferrer">
+                  <span data-icon="download"></span>
+                  下载
+                </a>
+                </div>
+                <div id="previewMeta" class="preview-meta">选择数据文件、图片或视频后，可在这里查看详情并下载。</div>
+                <div id="previewTable" class="preview-table"></div>
+              </div>
+            </section>
+          </div>
+        </section>
+
+        <section id="settings" class="workspace">
+          <div class="grid grid-settings">
+            <section class="panel">
+              <div class="panel-head">
+                <div>
+                  <p class="eyebrow">浏览器</p>
+                  <h2>登录和反检测</h2>
+                </div>
+              </div>
+              <div class="settings-form">
+                <div class="field">
+                  <label for="browserMode">浏览器模式</label>
+                  <select id="browserMode">
+                    <option value="local">使用本机浏览器，复用登录状态</option>
+                    <option value="new">打开新浏览器窗口</option>
+                    <option value="headless">后台运行浏览器</option>
+                  </select>
+                </div>
+                <label class="check-row compact-row">
+                  <input id="saveLoginStateBtn" type="checkbox" data-check-toggle="saveLoginState" checked />
+                  <span><strong>保存登录状态</strong><small>下次任务继续使用已登录账号</small></span>
+                </label>
+              </div>
+            </section>
+
+            <section class="panel">
+              <div class="panel-head">
+                <div>
+                  <p class="eyebrow">代理池</p>
+                  <h2>给当前任务使用</h2>
+                </div>
+              </div>
+              <div class="settings-form">
+                <label class="check-row compact-row">
+                  <input id="enableIpProxyBtn" type="checkbox" data-check-toggle="enableIpProxy" />
+                  <span><strong>启用代理</strong><small>多页采集或媒体下载时使用</small></span>
+                </label>
+                <div class="field">
+                  <label for="proxyProvider">代理来源</label>
+                  <select id="proxyProvider">
+                    <option value="static">静态代理</option>
+                    <option value="kuaidaili">快代理</option>
+                    <option value="wandouhttp">豌豆 HTTP</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="proxyPoolCount">代理池数量</label>
+                  <input id="proxyPoolCount" type="number" min="1" max="100" value="2" />
+                </div>
+                <div class="proxy-fields" data-proxy-fields="static">
+                <div class="field">
+                  <label for="staticProxyUrl">静态代理地址</label>
+                  <input id="staticProxyUrl" type="text" placeholder="http://user:password@host:port" />
+                </div>
+                </div>
+                <div class="proxy-fields" data-proxy-fields="kuaidaili">
+                <div class="field">
+                  <label for="kdlSecretId">快代理 Secret ID</label>
+                  <input id="kdlSecretId" type="text" />
+                </div>
+                <div class="field">
+                  <label for="kdlSignature">快代理 Signature</label>
+                  <input id="kdlSignature" type="password" />
+                </div>
+                <div class="field">
+                  <label for="kdlUserName">快代理用户名</label>
+                  <input id="kdlUserName" type="text" />
+                </div>
+                <div class="field">
+                  <label for="kdlUserPwd">快代理密码</label>
+                  <input id="kdlUserPwd" type="password" />
+                </div>
+                </div>
+                <div class="proxy-fields" data-proxy-fields="wandouhttp">
+                <div class="field">
+                  <label for="wandouAppKey">豌豆 HTTP App Key</label>
+                  <input id="wandouAppKey" type="password" />
+                </div>
+                </div>
+              </div>
+            </section>
+
+            <section class="panel panel-wide">
+              <div class="panel-head">
+                <div>
+                  <p class="eyebrow">运行和保存</p>
+                  <h2>少量任务保持默认即可</h2>
+                </div>
+              </div>
+              <div class="form-grid">
+                <div class="field">
+                  <label for="maxParallelTasks">同时运行几个任务</label>
+                  <input id="maxParallelTasks" type="number" min="1" max="20" value="3" />
+                </div>
+                <div class="field">
+                  <label for="maxConcurrency">同时跑几个请求</label>
+                  <input id="maxConcurrency" type="number" min="1" max="100" value="1" />
+                </div>
+                <div class="field">
+                  <label for="sleepSeconds">每次间隔几秒</label>
+                  <input id="sleepSeconds" type="number" min="0" max="3600" value="2" />
+                </div>
+                <label class="check-row compact-row">
+                  <input id="xhsInternationalBtn" type="checkbox" data-check-toggle="xhsInternational" />
+                  <span><strong>小红书国际版</strong><small>使用 RedNote 入口</small></span>
+                </label>
+                <label class="check-row compact-row">
+                  <input id="disableSslVerifyBtn" type="checkbox" data-check-toggle="disableSslVerify" />
+                  <span><strong>关闭 SSL 验证</strong><small>只在受控代理调试时使用</small></span>
+                </label>
+              </div>
+            </section>
+          </div>
+        </section>
+      </main>
+
+      <div id="toast" class="toast" role="status" aria-live="polite"></div>
+    </div>
+
+    <script src="/static/app.js" defer></script>
   </body>
 </html>

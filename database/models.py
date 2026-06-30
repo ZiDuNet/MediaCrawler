@@ -22,10 +22,15 @@ from sqlalchemy.orm import sessionmaker
 
 Base = declarative_base()
 
-class BilibiliVideo(Base):
+
+class TaskScopedMixin:
+    task_id = Column(String(64), index=True, default='', comment='WebUI任务ID')
+
+
+class BilibiliVideo(TaskScopedMixin, Base):
     __tablename__ = 'bilibili_video'
     id = Column(Integer, primary_key=True, comment='主键ID')
-    video_id = Column(BigInteger, nullable=False, index=True, unique=True, comment='视频ID')
+    video_id = Column(BigInteger, nullable=False, index=True, comment='视频ID')
     video_url = Column(Text, nullable=False, comment='视频URL')
     user_id = Column(BigInteger, index=True, comment='用户ID')
     nickname = Column(Text, comment='用户昵称')
@@ -47,7 +52,7 @@ class BilibiliVideo(Base):
     video_cover_url = Column(Text, comment='视频封面URL')
     source_keyword = Column(Text, default='', comment='来源关键词')
 
-class BilibiliVideoComment(Base):
+class BilibiliVideoComment(TaskScopedMixin, Base):
     __tablename__ = 'bilibili_video_comment'
     id = Column(Integer, primary_key=True, comment='主键ID')
     user_id = Column(String(255), comment='用户ID')
@@ -65,7 +70,7 @@ class BilibiliVideoComment(Base):
     parent_comment_id = Column(String(255), comment='父评论ID')
     like_count = Column(Text, default='0', comment='点赞数')
 
-class BilibiliUpInfo(Base):
+class BilibiliUpInfo(TaskScopedMixin, Base):
     __tablename__ = 'bilibili_up_info'
     id = Column(Integer, primary_key=True, comment='主键ID')
     user_id = Column(BigInteger, index=True, comment='用户ID')
@@ -80,7 +85,7 @@ class BilibiliUpInfo(Base):
     user_rank = Column(Integer, comment='用户等级')
     is_official = Column(Integer, comment='是否官方认证')
 
-class BilibiliContactInfo(Base):
+class BilibiliContactInfo(TaskScopedMixin, Base):
     __tablename__ = 'bilibili_contact_info'
     id = Column(Integer, primary_key=True, comment='主键ID')
     up_id = Column(BigInteger, index=True, comment='UP主ID')
@@ -94,7 +99,7 @@ class BilibiliContactInfo(Base):
     add_ts = Column(BigInteger, comment='添加时间戳')
     last_modify_ts = Column(BigInteger, comment='最后修改时间戳')
 
-class BilibiliUpDynamic(Base):
+class BilibiliUpDynamic(TaskScopedMixin, Base):
     __tablename__ = 'bilibili_up_dynamic'
     id = Column(Integer, primary_key=True, comment='主键ID')
     dynamic_id = Column(BigInteger, index=True, comment='动态ID')
@@ -109,7 +114,7 @@ class BilibiliUpDynamic(Base):
     add_ts = Column(BigInteger, comment='添加时间戳')
     last_modify_ts = Column(BigInteger, comment='最后修改时间戳')
 
-class DouyinAweme(Base):
+class DouyinAweme(TaskScopedMixin, Base):
     __tablename__ = 'douyin_aweme'
     id = Column(Integer, primary_key=True, comment='主键ID')
     user_id = Column(String(255), comment='用户ID')
@@ -138,7 +143,7 @@ class DouyinAweme(Base):
     note_download_url = Column(Text, comment='笔记下载URL')
     source_keyword = Column(Text, default='', comment='来源关键词')
 
-class DouyinAwemeComment(Base):
+class DouyinAwemeComment(TaskScopedMixin, Base):
     __tablename__ = 'douyin_aweme_comment'
     id = Column(Integer, primary_key=True, comment='主键ID')
     user_id = Column(String(255), comment='用户ID')
@@ -160,7 +165,7 @@ class DouyinAwemeComment(Base):
     like_count = Column(Text, default='0', comment='点赞数')
     pictures = Column(Text, default='', comment='图片')
 
-class DyCreator(Base):
+class DyCreator(TaskScopedMixin, Base):
     __tablename__ = 'dy_creator'
     id = Column(Integer, primary_key=True, comment='主键ID')
     user_id = Column(String(255), comment='用户ID')
@@ -176,7 +181,7 @@ class DyCreator(Base):
     interaction = Column(Text, comment='互动数')
     videos_count = Column(String(255), comment='视频数量')
 
-class KuaishouVideo(Base):
+class KuaishouVideo(TaskScopedMixin, Base):
     __tablename__ = 'kuaishou_video'
     id = Column(Integer, primary_key=True, comment='主键ID')
     user_id = Column(String(64), comment='用户ID')
@@ -196,7 +201,7 @@ class KuaishouVideo(Base):
     video_play_url = Column(Text, comment='视频播放URL')
     source_keyword = Column(Text, default='', comment='来源关键词')
 
-class KuaishouVideoComment(Base):
+class KuaishouVideoComment(TaskScopedMixin, Base):
     __tablename__ = 'kuaishou_video_comment'
     id = Column(Integer, primary_key=True, comment='主键ID')
     user_id = Column(Text, comment='用户ID')
@@ -210,7 +215,7 @@ class KuaishouVideoComment(Base):
     create_time = Column(BigInteger, comment='创建时间戳')
     sub_comment_count = Column(Text, comment='子评论数')
 
-class WeiboNote(Base):
+class WeiboNote(TaskScopedMixin, Base):
     __tablename__ = 'weibo_note'
     id = Column(Integer, primary_key=True, comment='主键ID')
     user_id = Column(String(255), comment='用户ID')
@@ -231,7 +236,7 @@ class WeiboNote(Base):
     note_url = Column(Text, comment='笔记URL')
     source_keyword = Column(Text, default='', comment='来源关键词')
 
-class WeiboNoteComment(Base):
+class WeiboNoteComment(TaskScopedMixin, Base):
     __tablename__ = 'weibo_note_comment'
     id = Column(Integer, primary_key=True, comment='主键ID')
     user_id = Column(String(255), comment='用户ID')
@@ -251,7 +256,7 @@ class WeiboNoteComment(Base):
     sub_comment_count = Column(Text, comment='子评论数')
     parent_comment_id = Column(String(255), comment='父评论ID')
 
-class WeiboCreator(Base):
+class WeiboCreator(TaskScopedMixin, Base):
     __tablename__ = 'weibo_creator'
     id = Column(Integer, primary_key=True, comment='主键ID')
     user_id = Column(String(255), comment='用户ID')
@@ -266,7 +271,7 @@ class WeiboCreator(Base):
     fans = Column(Text, comment='粉丝数')
     tag_list = Column(Text, comment='标签列表')
 
-class XhsCreator(Base):
+class XhsCreator(TaskScopedMixin, Base):
     __tablename__ = 'xhs_creator'
     id = Column(Integer, primary_key=True, comment='主键ID')
     user_id = Column(String(255), comment='用户ID')
@@ -282,7 +287,7 @@ class XhsCreator(Base):
     interaction = Column(Text, comment='互动数')
     tag_list = Column(Text, comment='标签列表')
 
-class XhsNote(Base):
+class XhsNote(TaskScopedMixin, Base):
     __tablename__ = 'xhs_note'
     id = Column(Integer, primary_key=True, comment='主键ID')
     user_id = Column(String(255), comment='用户ID')
@@ -308,7 +313,7 @@ class XhsNote(Base):
     source_keyword = Column(Text, default='', comment='来源关键词')
     xsec_token = Column(Text, comment='Xsec Token')
 
-class XhsNoteComment(Base):
+class XhsNoteComment(TaskScopedMixin, Base):
     __tablename__ = 'xhs_note_comment'
     id = Column(Integer, primary_key=True, comment='主键ID')
     user_id = Column(String(255), comment='用户ID')
@@ -326,7 +331,7 @@ class XhsNoteComment(Base):
     parent_comment_id = Column(String(255), comment='父评论ID')
     like_count = Column(Text, comment='点赞数')
 
-class TiebaNote(Base):
+class TiebaNote(TaskScopedMixin, Base):
     __tablename__ = 'tieba_note'
     id = Column(Integer, primary_key=True, comment='主键ID')
     note_id = Column(String(644), index=True, comment='笔记ID')
@@ -347,7 +352,7 @@ class TiebaNote(Base):
     last_modify_ts = Column(BigInteger, comment='最后修改时间戳')
     source_keyword = Column(Text, default='', comment='来源关键词')
 
-class TiebaComment(Base):
+class TiebaComment(TaskScopedMixin, Base):
     __tablename__ = 'tieba_comment'
     id = Column(Integer, primary_key=True, comment='主键ID')
     comment_id = Column(String(255), index=True, comment='评论ID')
@@ -367,7 +372,7 @@ class TiebaComment(Base):
     add_ts = Column(BigInteger, comment='添加时间戳')
     last_modify_ts = Column(BigInteger, comment='最后修改时间戳')
 
-class TiebaCreator(Base):
+class TiebaCreator(TaskScopedMixin, Base):
     __tablename__ = 'tieba_creator'
     id = Column(Integer, primary_key=True, comment='主键ID')
     user_id = Column(String(64), comment='用户ID')
@@ -382,7 +387,7 @@ class TiebaCreator(Base):
     fans = Column(Text, comment='粉丝数')
     registration_duration = Column(Text, comment='注册时长')
 
-class ZhihuContent(Base):
+class ZhihuContent(TaskScopedMixin, Base):
     __tablename__ = 'zhihu_content'
     id = Column(Integer, primary_key=True, comment='主键ID')
     content_id = Column(String(64), index=True, comment='内容ID')
@@ -410,7 +415,7 @@ class ZhihuContent(Base):
     # Side effects: None
     # Rollback strategy: Restore this line
 
-class ZhihuComment(Base):
+class ZhihuComment(TaskScopedMixin, Base):
     __tablename__ = 'zhihu_comment'
     id = Column(Integer, primary_key=True, comment='主键ID')
     comment_id = Column(String(64), index=True, comment='评论ID')
@@ -430,10 +435,10 @@ class ZhihuComment(Base):
     add_ts = Column(BigInteger, comment='添加时间戳')
     last_modify_ts = Column(BigInteger, comment='最后修改时间戳')
 
-class ZhihuCreator(Base):
+class ZhihuCreator(TaskScopedMixin, Base):
     __tablename__ = 'zhihu_creator'
     id = Column(Integer, primary_key=True, comment='主键ID')
-    user_id = Column(String(64), unique=True, index=True, comment='用户ID')
+    user_id = Column(String(64), index=True, comment='用户ID')
     user_link = Column(Text, comment='用户链接')
     user_nickname = Column(Text, comment='用户昵称')
     user_avatar = Column(Text, comment='用户头像')

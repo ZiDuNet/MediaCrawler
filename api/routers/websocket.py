@@ -99,14 +99,14 @@ async def websocket_logs(websocket: WebSocket):
         print(f"[WS] Connected, active connections: {len(manager.active_connections)}")
 
         # Send existing logs
-        for log in crawler_manager.logs:
+        for log in crawler_manager.get_logs(limit=200):
             try:
                 await websocket.send_json(log.model_dump())
             except Exception as e:
                 print(f"[WS] Error sending existing log: {e}")
                 break
 
-        print(f"[WS] Sent {len(crawler_manager.logs)} existing logs, entering main loop")
+        print(f"[WS] Sent existing logs, entering main loop")
 
         while True:
             # Keep connection alive, receive heartbeat or any message

@@ -106,6 +106,9 @@ async def main() -> None:
         print(f"Database {args.init_db} initialized successfully.")
         return
 
+    if config.SAVE_DATA_OPTION in ("db", "sqlite", "postgres"):
+        await db.init_db(config.SAVE_DATA_OPTION)
+
     crawler = CrawlerFactory.create_crawler(platform=config.PLATFORM)
     await crawler.start()
 
@@ -135,7 +138,7 @@ async def async_cleanup() -> None:
                 if "closed" not in error_msg and "disconnected" not in error_msg:
                     print(f"[Main] Error closing browser context: {e}")
 
-    if config.SAVE_DATA_OPTION in ("db", "sqlite"):
+    if config.SAVE_DATA_OPTION in ("db", "sqlite", "postgres"):
         await db.close()
 
 if __name__ == "__main__":

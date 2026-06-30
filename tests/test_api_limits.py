@@ -62,6 +62,66 @@ def test_crawler_manager_build_command():
     idx_comments = cmd2.index("--max_comments_count_singlenotes")
     assert cmd2[idx_comments + 1] == "5"
 
+
+def test_crawler_manager_build_command_with_platform_options():
+    cm = CrawlerManager()
+
+    req = CrawlerStartRequest(
+        platform=PlatformEnum.BILIBILI,
+        login_type=LoginTypeEnum.QRCODE,
+        crawler_type=CrawlerTypeEnum.SEARCH,
+        keywords="python",
+        enable_media=True,
+        bili_search_mode="daily_limit_in_time_range",
+        bili_start_day="2024-02-01",
+        bili_end_day="2024-02-03",
+        bili_max_notes_per_day=3,
+        bili_qn=80,
+        max_concurrency_num=2,
+        sleep_seconds=1,
+    )
+    cmd = cm._build_command(req)
+
+    assert cmd[cmd.index("--enable_media") + 1] == "true"
+    assert cmd[cmd.index("--bili_search_mode") + 1] == "daily_limit_in_time_range"
+    assert cmd[cmd.index("--bili_start_day") + 1] == "2024-02-01"
+    assert cmd[cmd.index("--bili_end_day") + 1] == "2024-02-03"
+    assert cmd[cmd.index("--bili_max_notes_per_day") + 1] == "3"
+    assert cmd[cmd.index("--bili_qn") + 1] == "80"
+    assert cmd[cmd.index("--max_concurrency_num") + 1] == "2"
+    assert cmd[cmd.index("--sleep_seconds") + 1] == "1"
+
+
+@pytest.mark.asyncio
+async def test_cmd_arg_platform_options():
+    orig_sort = config.SORT_TYPE
+    orig_publish_time = config.PUBLISH_TIME_TYPE
+    orig_weibo_search_type = config.WEIBO_SEARCH_TYPE
+    orig_bili_search_mode = config.BILI_SEARCH_MODE
+    orig_tieba_names = list(config.TIEBA_NAME_LIST)
+
+    try:
+        await parse_cmd([
+            "--platform", "xhs",
+            "--xhs_sort_type", "time_descending",
+            "--douyin_publish_time", "7",
+            "--weibo_search_type", "video",
+            "--tieba_names", "python吧,ai吧",
+            "--bili_search_mode", "all_in_time_range",
+        ])
+
+        assert config.SORT_TYPE == "time_descending"
+        assert config.PUBLISH_TIME_TYPE == 7
+        assert config.WEIBO_SEARCH_TYPE == "video"
+        assert config.TIEBA_NAME_LIST == ["python吧", "ai吧"]
+        assert config.BILI_SEARCH_MODE == "all_in_time_range"
+    finally:
+        config.SORT_TYPE = orig_sort
+        config.PUBLISH_TIME_TYPE = orig_publish_time
+        config.WEIBO_SEARCH_TYPE = orig_weibo_search_type
+        config.BILI_SEARCH_MODE = orig_bili_search_mode
+        config.TIEBA_NAME_LIST = orig_tieba_names
+
 def test_api_start_crawler_with_limits():
     client = TestClient(app)
 
@@ -79,7 +139,8 @@ def test_api_start_crawler_with_limits():
         })
 
         assert response.status_code == 200
-        assert response.json() == {"status": "ok", "message": "Crawler started successfully"}
+        assert response.json()["status"] == "ok"
+        assert response.json()["task"]["platform"] == "xhs"
 
         mock_start.assert_called_once()
         called_request = mock_start.call_args[0][0]

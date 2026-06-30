@@ -18,6 +18,7 @@
 
 """MongoDB storage base class: Provides connection management and common storage methods"""
 import asyncio
+import os
 from typing import Dict, List, Optional
 from motor.motor_asyncio import AsyncIOMotorClient, AsyncIOMotorDatabase, AsyncIOMotorCollection
 from config import db_config
@@ -105,6 +106,10 @@ class MongoDBStoreBase:
     async def save_or_update(self, collection_suffix: str, query: Dict, data: Dict) -> bool:
         """Save or update data (upsert)"""
         try:
+            task_id = os.getenv("MEDIACRAWLER_TASK_ID", "")
+            if task_id:
+                query = {**query, "task_id": task_id}
+                data = {**data, "task_id": task_id}
             collection = await self.get_collection(collection_suffix)
             await collection.update_one(query, {"$set": data}, upsert=True)
             return True

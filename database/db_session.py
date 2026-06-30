@@ -16,16 +16,57 @@
 # 详细许可条款请参阅项目根目录下的LICENSE文件。
 # 使用本代码即表示您同意遵守上述原则和LICENSE中的所有条款。
 
-from sqlalchemy import text
+import os
+
+from sqlalchemy import inspect, text
 from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession
-from sqlalchemy.orm import sessionmaker
+from sqlalchemy.orm import Session, sessionmaker, with_loader_criteria
+from sqlalchemy import event
 from contextlib import asynccontextmanager
-from .models import Base
+from .models import Base, TaskScopedMixin
 import config
 from config.db_config import mysql_db_config, sqlite_db_config, postgres_db_config
 
 # Keep a cache of engines
 _engines = {}
+
+
+@event.listens_for(Session, "before_flush")
+def _attach_task_id(session, flush_context, instances):
+    task_id = os.getenv("MEDIACRAWLER_TASK_ID", "")
+    if not task_id:
+        return
+    for obj in list(session.new) + list(session.dirty):
+        if hasattr(obj, "task_id"):
+            setattr(obj, "task_id", task_id)
+
+
+@event.listens_for(Session, "do_orm_execute")
+def _scope_task_id_statements(execute_state):
+    task_id = os.getenv("MEDIACRAWLER_TASK_ID", "")
+    if not task_id:
+        return
+    statement = execute_state.statement
+    if execute_state.is_select:
+        for mapper in Base.registry.mappers:
+            model = mapper.class_
+            if issubclass(model, TaskScopedMixin):
+                statement = statement.options(
+                    with_loader_criteria(
+                        model,
+                        lambda cls: cls.task_id == task_id,
+                        include_aliases=True,
+                    )
+                )
+        execute_state.statement = statement
+        return
+    if execute_state.is_update or execute_state.is_delete:
+        table = getattr(statement, "table", None)
+        if table is not None and "task_id" in table.c:
+            statement = statement.where(table.c.task_id == task_id)
+            if execute_state.is_update:
+                statement = statement.values(task_id=task_id)
+            execute_state.statement = statement
 
 
 async def create_database_if_not_exists(db_type: str):
@@ -82,6 +123,29 @@ async def create_tables(db_type: str = None):
     if engine:
         async with engine.begin() as conn:
             await conn.run_sync(Base.metadata.create_all)
+            await conn.run_sync(_ensure_task_id_columns)
+
+
+def _quoted_identifier(name: str, dialect_name: str) -> str:
+    safe = name.replace('"', '""').replace("`", "``")
+    if dialect_name == "mysql":
+        return f"`{safe}`"
+    return f'"{safe}"'
+
+
+def _ensure_task_id_columns(sync_conn) -> None:
+    inspector = inspect(sync_conn)
+    dialect_name = sync_conn.dialect.name
+    for table in Base.metadata.sorted_tables:
+        if "task_id" not in table.c:
+            continue
+        if not inspector.has_table(table.name):
+            continue
+        existing_columns = {column["name"] for column in inspector.get_columns(table.name)}
+        if "task_id" in existing_columns:
+            continue
+        table_name = _quoted_identifier(table.name, dialect_name)
+        sync_conn.execute(text(f"ALTER TABLE {table_name} ADD COLUMN task_id VARCHAR(64) DEFAULT ''"))
 
 
 @asynccontextmanager
