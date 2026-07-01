@@ -117,6 +117,60 @@ def _summarize_payload(payload: CrawlerStartRequest) -> dict:
     }
 
 
+def _platform_result_tables(platform: str, save_option: str) -> list[str]:
+    if save_option == "mongodb":
+        prefix = {
+            "xhs": "xhs",
+            "dy": "douyin",
+            "ks": "kuaishou",
+            "bili": "bilibili",
+            "wb": "weibo",
+            "tieba": "tieba",
+            "zhihu": "zhihu",
+        }.get(platform, platform)
+        return [f"{prefix}_contents", f"{prefix}_comments", f"{prefix}_creators"]
+    return {
+        "xhs": ["xhs_note", "xhs_note_comment", "xhs_creator"],
+        "dy": ["douyin_aweme", "douyin_aweme_comment", "dy_creator"],
+        "ks": ["kuaishou_video", "kuaishou_video_comment"],
+        "bili": [
+            "bilibili_video",
+            "bilibili_video_comment",
+            "bilibili_up_info",
+            "bilibili_contact_info",
+            "bilibili_up_dynamic",
+        ],
+        "wb": ["weibo_note", "weibo_note_comment", "weibo_creator"],
+        "tieba": ["tieba_note", "tieba_comment", "tieba_creator"],
+        "zhihu": ["zhihu_content", "zhihu_comment", "zhihu_creator"],
+    }.get(platform, [])
+
+
+def _database_target(request: CrawlerStartRequest) -> dict:
+    if request.save_option.value == "db":
+        return {
+            "type": "mysql",
+            "host": request.mysql_host,
+            "port": request.mysql_port,
+            "database": request.mysql_database,
+        }
+    if request.save_option.value == "postgres":
+        return {
+            "type": "postgres",
+            "host": request.postgres_host,
+            "port": request.postgres_port,
+            "database": request.postgres_database,
+        }
+    if request.save_option.value == "mongodb":
+        return {
+            "type": "mongodb",
+            "host": request.mongodb_host,
+            "port": request.mongodb_port,
+            "database": request.mongodb_database,
+        }
+    return {}
+
+
 def _with_task_output_path(request: CrawlerStartRequest, task_id: str) -> CrawlerStartRequest:
     output_root = Path(request.save_data_path) if request.save_data_path else TASK_OUTPUT_ROOT
     output_path = output_root if output_root.name == task_id else output_root / task_id
@@ -230,6 +284,9 @@ def _write_task_manifest(task_id: str, record: dict, request: CrawlerStartReques
             "output_dir": str(output_dir),
             "database_mode": request.save_option.value if request.save_option.value in {"db", "sqlite", "mongodb", "postgres"} else "",
             "sqlite_file": str(output_dir / "sqlite_tables.db") if request.save_option.value == "sqlite" else "",
+            "database": _database_target(request),
+            "tables": _platform_result_tables(request.platform.value, request.save_option.value),
+            "task_filter": {"task_id": task_id},
         },
         "result_model": {
             "contents": "内容表按任务选择的格式产出；Excel 使用 Contents 工作表，JSON/CSV/JSONL 使用原项目文件命名",

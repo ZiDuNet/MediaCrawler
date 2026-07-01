@@ -207,6 +207,7 @@ const els = {
   dataKindFilter: document.querySelector("#dataKindFilter"),
   dataTypeFilter: document.querySelector("#dataTypeFilter"),
   dataStats: document.querySelector("#dataStats"),
+  resultHandoff: document.querySelector("#resultHandoff"),
   fileList: document.querySelector("#fileList"),
   contentList: document.querySelector("#contentList"),
   commentList: document.querySelector("#commentList"),
@@ -332,6 +333,148 @@ function runModeText(mode) {
   }[mode] || "增量保留";
 }
 
+function saveOptionText(option) {
+  return {
+    excel: "Excel 文件",
+    csv: "CSV 文件",
+    json: "JSON 文件",
+    jsonl: "JSONL 源数据",
+    sqlite: "SQLite 本地库",
+    db: "MySQL 数据库",
+    postgres: "PostgreSQL 数据库",
+    mongodb: "MongoDB 数据库",
+  }[option] || option || "JSONL 源数据";
+}
+
+function saveOptionShort(option) {
+  return {
+    excel: "Excel",
+    csv: "CSV",
+    json: "JSON",
+    jsonl: "JSONL",
+    sqlite: "SQLite",
+    db: "MySQL",
+    postgres: "PostgreSQL",
+    mongodb: "MongoDB",
+  }[option] || option || "JSONL";
+}
+
+function fileTypeText(type) {
+  return {
+    xlsx: "Excel",
+    xls: "Excel",
+    csv: "CSV",
+    json: "JSON",
+    jsonl: "JSONL",
+    db: "SQLite",
+    sqlite: "SQLite",
+    sqlite3: "SQLite",
+    mp4: "MP4",
+    mov: "MOV",
+    m4v: "M4V",
+    webm: "WEBM",
+    jpg: "JPG",
+    jpeg: "JPG",
+    png: "PNG",
+    webp: "WEBP",
+    gif: "GIF",
+  }[String(type || "").toLowerCase()] || String(type || "文件").toUpperCase();
+}
+
+function isDatabaseSaveOption(option) {
+  return ["db", "postgres", "mongodb"].includes(option);
+}
+
+function isDatabaseArtifactSaveOption(option) {
+  return ["sqlite", "db", "postgres", "mongodb"].includes(option);
+}
+
+function isExportableSaveOption(option) {
+  return ["excel", "csv", "json", "jsonl"].includes(option);
+}
+
+function platformSqlTables(platform) {
+  return {
+    xhs: ["xhs_note", "xhs_note_comment", "xhs_creator"],
+    dy: ["douyin_aweme", "douyin_aweme_comment", "dy_creator"],
+    ks: ["kuaishou_video", "kuaishou_video_comment"],
+    bili: ["bilibili_video", "bilibili_video_comment", "bilibili_up_info", "bilibili_contact_info", "bilibili_up_dynamic"],
+    wb: ["weibo_note", "weibo_note_comment", "weibo_creator"],
+    tieba: ["tieba_note", "tieba_comment", "tieba_creator"],
+    zhihu: ["zhihu_content", "zhihu_comment", "zhihu_creator"],
+  }[platform] || [];
+}
+
+function platformMongoCollections(platform) {
+  const prefix = {
+    xhs: "xhs",
+    dy: "douyin",
+    ks: "kuaishou",
+    bili: "bilibili",
+    wb: "weibo",
+    tieba: "tieba",
+    zhihu: "zhihu",
+  }[platform] || platform || "platform";
+  return [`${prefix}_contents`, `${prefix}_comments`, `${prefix}_creators`];
+}
+
+function taskStorageInfo(task = selectedResultTask(), resultSet = state.resultSet || {}) {
+  const payload = task?.payload || {};
+  const manifestStorage = resultSet.manifest?.storage || {};
+  const option = manifestStorage.output_format || payload.save_option || task?.summary?.save_option || "jsonl";
+  const taskId = task?.id || resultSet.manifest?.task_id || "";
+  const outputDir = manifestStorage.output_dir || payload.save_data_path || (taskId ? `data/tasks/${taskId}` : "data/tasks/任务ID");
+  return {
+    option,
+    taskId,
+    outputDir,
+    runMode: manifestStorage.run_mode || payload.result_run_mode || task?.summary?.result_run_mode || "incremental",
+    sqliteFile: manifestStorage.sqlite_file || (option === "sqlite" ? `${outputDir}/sqlite_tables.db` : ""),
+    mysql: {
+      host: payload.mysql_host || "localhost",
+      port: payload.mysql_port || 3306,
+      database: payload.mysql_database || "media_crawler",
+    },
+    postgres: {
+      host: payload.postgres_host || "localhost",
+      port: payload.postgres_port || 5432,
+      database: payload.postgres_database || "media_crawler",
+    },
+    mongodb: {
+      host: payload.mongodb_host || "localhost",
+      port: payload.mongodb_port || 27017,
+      database: payload.mongodb_database || "media_crawler",
+    },
+  };
+}
+
+function resultStorageLine(task, resultSet = state.resultSet || {}) {
+  const storage = taskStorageInfo(task, resultSet);
+  if (storage.option === "sqlite") return `保存位置：${storage.sqliteFile || storage.outputDir}`;
+  if (storage.option === "db") return `保存位置：MySQL ${storage.mysql.host}:${storage.mysql.port}/${storage.mysql.database}`;
+  if (storage.option === "postgres") return `保存位置：PostgreSQL ${storage.postgres.host}:${storage.postgres.port}/${storage.postgres.database}`;
+  if (storage.option === "mongodb") return `保存位置：MongoDB ${storage.mongodb.host}:${storage.mongodb.port}/${storage.mongodb.database}`;
+  return `保存位置：${storage.outputDir}`;
+}
+
+function resultEmptyHint(kind) {
+  const task = selectedResultTask();
+  const storage = taskStorageInfo(task);
+  const status = task?.run_status || "saved";
+  if (!task) return "先从左侧选择一个任务。";
+  if (storage.option === "sqlite") {
+    return "这个任务保存到 SQLite 本地库，请到“文件下载”里下载 sqlite_tables.db。";
+  }
+  if (isDatabaseSaveOption(storage.option)) {
+    return `这个任务保存到 ${saveOptionText(storage.option)}，请按上方 task_id 到数据库读取。`;
+  }
+  if (status === "running" || status === "queued") return "任务还在运行，稍后刷新会看到结果。";
+  if (kind === "comments") return "这个任务还没有评论结果。创建任务时打开“主评论”后，评论会按内容 ID 关联到内容下面。";
+  if (kind === "resources") return "这个任务还没有图片或视频。创建任务时打开“下载图片/视频”后，资源会并排显示并可下载。";
+  if (kind === "files") return "这个任务还没有可下载文件。任务完成后，文件会出现在这里。";
+  return "这个任务还没有内容结果。任务完成后，视频、笔记、帖子或图集会按内容 ID 汇总在这里。";
+}
+
 function toast(message) {
   window.clearTimeout(state.toastTimer);
   els.toast.textContent = message;
@@ -339,6 +482,17 @@ function toast(message) {
   state.toastTimer = window.setTimeout(() => {
     els.toast.classList.remove("is-visible");
   }, 2600);
+}
+
+function updateExportButtons(task = selectedResultTask(), resultSet = state.resultSet || {}) {
+  const storage = taskStorageInfo(task, resultSet);
+  const disabled = !task || !isExportableSaveOption(storage.option);
+  document.querySelectorAll("[data-export-format]").forEach((button) => {
+    button.disabled = disabled;
+    button.title = disabled
+      ? (task ? "数据库类任务请在文件下载或数据库中查看结果" : "先选择一个任务")
+      : "导出当前任务结果";
+  });
 }
 
 function escapeHtml(value) {
@@ -727,7 +881,7 @@ function buildCommandPreview(payload) {
     payload.enable_comments ? "采主评论" : "不采评论",
     payload.enable_sub_comments ? "采二级评论" : "",
     payload.enable_media ? `下载${selectedPlatform().media.join("/")}` : "",
-    `保存到 ${payload.save_option.toUpperCase()}`,
+    `保存到 ${saveOptionText(payload.save_option)}`,
     runModeText(payload.result_run_mode),
     payload.enable_ip_proxy ? `代理：${payload.ip_proxy_provider_name}` : "",
   ].filter(Boolean);
@@ -922,7 +1076,7 @@ function renderTasks() {
         summary.media ? "媒体下载" : "",
         summary.wordcloud ? "词云" : "",
         summary.proxy_enabled ? `代理:${summary.proxy_provider}` : "",
-        summary.save_option ? summary.save_option.toUpperCase() : "",
+        summary.save_option ? saveOptionShort(summary.save_option) : "",
       ].filter(Boolean);
 
       return `
@@ -1149,24 +1303,52 @@ async function refreshData() {
   params.set("limit", "1000");
 
   try {
-    const [stats, resultSet] = await Promise.all([
-      api("/api/data/stats"),
-      api(`/api/data/result-set?${params.toString()}`),
-    ]);
+    const stats = await api("/api/data/stats");
+    let resultSet;
+    try {
+      resultSet = await api(`/api/data/result-set?${params.toString()}`);
+    } catch (error) {
+      if (!/not found|404/i.test(error.message)) throw error;
+      const filesResult = await api(`/api/data/files?${params.toString()}`);
+      resultSet = {
+        summary: { contents: 0, comments: 0, resources: 0, files: filesResult.files?.length || 0 },
+        contents: [],
+        comments: [],
+        resources: (filesResult.files || []).filter((file) => ["image", "video"].includes(file.kind)),
+        files: filesResult.files || [],
+        manifest: {},
+        legacy_files_only: true,
+      };
+    }
     state.resultSet = resultSet || { summary: {}, contents: [], comments: [], resources: [], files: [] };
     state.resultFiles = state.resultSet.files || [];
     renderDataStats(stats, state.resultSet);
+    renderResultHandoff(state.resultSet);
+    updateExportButtons(selectedResultTask(), state.resultSet);
     renderResultTitle();
     renderResultTasks();
     renderResultPanes(state.resultSet);
   } catch (error) {
     state.resultSet = { summary: {}, contents: [], comments: [], resources: [], files: [] };
     state.resultFiles = [];
-    els.contentList.innerHTML = `<div class="empty">结果加载失败：${escapeHtml(error.message)}</div>`;
-    els.commentList.innerHTML = `<div class="empty">结果加载失败：${escapeHtml(error.message)}</div>`;
-    els.fileList.innerHTML = `<div class="empty">结果加载失败：${escapeHtml(error.message)}</div>`;
-    els.resourceGrid.innerHTML = `<div class="empty">资源加载失败：${escapeHtml(error.message)}</div>`;
+    renderDataStats({}, state.resultSet);
+    renderResultHandoff(state.resultSet, error);
+    updateExportButtons(selectedResultTask(), state.resultSet);
+    renderResultTitle();
+    renderResultTasks();
+    const message = resultLoadErrorMessage(error);
+    els.contentList.innerHTML = `<div class="empty">${message}</div>`;
+    els.commentList.innerHTML = `<div class="empty">${message}</div>`;
+    els.fileList.innerHTML = `<div class="empty">${message}</div>`;
+    els.resourceGrid.innerHTML = `<div class="empty">${message}</div>`;
   }
+}
+
+function resultLoadErrorMessage(error) {
+  if (/not found|404/i.test(error?.message || "")) {
+    return "结果接口还没加载到最新版，请重启 WebUI 服务后刷新。文件下载接口可用时会自动兜底显示。";
+  }
+  return `结果加载失败：${escapeHtml(error?.message || "未知错误")}`;
 }
 
 function renderDataStats(stats, resultSet = {}) {
@@ -1190,6 +1372,72 @@ function renderDataStats(stats, resultSet = {}) {
     <div><span>评论</span><strong>${summary.comments || 0}</strong></div>
     <div><span>图片/视频</span><strong>${summary.resources || 0}</strong></div>
     <div><span>源文件</span><strong>${totals.total}</strong></div>
+  `;
+}
+
+function renderResultHandoff(resultSet = state.resultSet || {}, error = null) {
+  if (!els.resultHandoff) return;
+  const task = selectedResultTask();
+  if (error) {
+    els.resultHandoff.innerHTML = `
+      <div class="handoff-main">
+        <strong>结果暂时没连上</strong>
+        <span>${resultLoadErrorMessage(error)}</span>
+      </div>
+    `;
+    return;
+  }
+  if (!task) {
+    els.resultHandoff.innerHTML = `
+      <div class="handoff-main">
+        <strong>先选一个任务</strong>
+        <span>结果中心按任务聚合展示。选中任务后，可以看内容、评论、图片/视频和文件下载。</span>
+      </div>
+    `;
+    return;
+  }
+
+  const storage = taskStorageInfo(task, resultSet);
+  const tableNames = storage.option === "mongodb"
+    ? platformMongoCollections(task.platform)
+    : platformSqlTables(task.platform);
+  const legacyText = resultSet.legacy_files_only
+    ? `<span class="handoff-warning">当前服务还没有加载聚合接口，只展示文件下载；重启 WebUI 服务后可看内容和评论预览。</span>`
+    : "";
+  const dbTarget = storage.option === "db"
+    ? `${storage.mysql.host}:${storage.mysql.port}/${storage.mysql.database}`
+    : storage.option === "postgres"
+      ? `${storage.postgres.host}:${storage.postgres.port}/${storage.postgres.database}`
+      : storage.option === "mongodb"
+        ? `${storage.mongodb.host}:${storage.mongodb.port}/${storage.mongodb.database}`
+        : "";
+
+  if (isDatabaseSaveOption(storage.option)) {
+    els.resultHandoff.innerHTML = `
+      <div class="handoff-main">
+        <strong>${saveOptionText(storage.option)}</strong>
+        <span>${escapeHtml(dbTarget)}，按 <code>task_id = ${escapeHtml(storage.taskId || "-")}</code> 查看当前任务数据。</span>
+        ${legacyText}
+      </div>
+      <div class="handoff-tags">
+        ${tableNames.map((name) => `<span>${escapeHtml(name)}</span>`).join("")}
+      </div>
+    `;
+    return;
+  }
+
+  els.resultHandoff.innerHTML = `
+    <div class="handoff-main">
+      <strong>${saveOptionText(storage.option)}</strong>
+      <span>${escapeHtml(resultStorageLine(task, resultSet))}；右上角可把当前任务结果转成 Excel、CSV 或 JSONL。</span>
+      ${storage.option === "sqlite" ? `<span>SQLite 文件：${escapeHtml(storage.sqliteFile || "任务目录/sqlite_tables.db")}</span>` : ""}
+      ${legacyText}
+    </div>
+    <div class="handoff-tags">
+      <span>${runModeText(storage.runMode)}</span>
+      <span>任务 ID：${escapeHtml(storage.taskId || "-")}</span>
+      <span>${platformLabel(task.platform)}</span>
+    </div>
   `;
 }
 
@@ -1248,16 +1496,18 @@ function renderResultTasks() {
       ? `
         <strong>${escapeHtml(selectedTask.name || "未命名任务")}</strong>
         <span>${platformLabel(selectedTask.platform)} · ${typeText(selectedTask.crawler_type)} · ${statusText(selectedTask.run_status || "saved")}</span>
-        <span>${runModeText(selectedTask.payload?.result_run_mode || selectedTask.summary?.result_run_mode)} · ${String(selectedTask.summary?.save_option || "jsonl").toUpperCase()} · 内容 ${selectedSummary.contents || 0} / 评论 ${selectedSummary.comments || 0} / 媒体 ${selectedSummary.resources || 0}</span>
+        <span>${runModeText(selectedTask.payload?.result_run_mode || selectedTask.summary?.result_run_mode)} · ${saveOptionText(selectedTask.summary?.save_option || selectedTask.payload?.save_option || "jsonl")} · 内容 ${selectedSummary.contents || 0} / 评论 ${selectedSummary.comments || 0} / 媒体 ${selectedSummary.resources || 0}</span>
+        <span>${escapeHtml(resultStorageLine(selectedTask, state.resultSet || {}))}</span>
       `
       : "先从任务列表选择一个任务，再查看它采到的内容、评论、媒体和源文件。";
   }
+  updateExportButtons(selectedTask, state.resultSet || {});
 
   const taskItems = tasks.map((task) => {
     const summary = task.summary || {};
     const active = task.id === selectedId ? "is-active" : "";
     const flags = [
-      summary.save_option ? summary.save_option.toUpperCase() : "",
+      summary.save_option ? saveOptionShort(summary.save_option) : "",
       runModeText(task.payload?.result_run_mode || summary.result_run_mode),
       summary.comments ? "主评论" : "",
       summary.sub_comments ? "二级评论" : "",
@@ -1351,7 +1601,7 @@ function renderInlineComments(comments = []) {
 
 function renderContents(contents) {
   if (!contents.length) {
-    els.contentList.innerHTML = `<div class="empty">还没有内容结果。任务完成后，视频、笔记、帖子或图集会按内容 ID 汇总在这里。</div>`;
+    els.contentList.innerHTML = `<div class="empty">${resultEmptyHint("contents")}</div>`;
     return;
   }
   els.contentList.innerHTML = contents.map((content, index) => `
@@ -1381,7 +1631,7 @@ function renderContents(contents) {
 
 function renderComments(comments) {
   if (!comments.length) {
-    els.commentList.innerHTML = `<div class="empty">还没有评论结果。勾选“主评论”后会采一级评论，勾选“二级评论”后会把回复也存到同一张评论表里。</div>`;
+    els.commentList.innerHTML = `<div class="empty">${resultEmptyHint("comments")}</div>`;
     return;
   }
   els.commentList.innerHTML = comments.map((comment, index) => {
@@ -1404,7 +1654,7 @@ function renderComments(comments) {
 
 function renderFiles(files) {
   if (!files.length) {
-    els.fileList.innerHTML = `<div class="empty">还没有源文件。任务跑完后，Excel、CSV、JSON、JSONL、SQLite 和媒体文件会在这里下载。</div>`;
+    els.fileList.innerHTML = `<div class="empty">${resultEmptyHint("files")}</div>`;
   } else {
     els.fileList.innerHTML = files
       .map((file) => {
@@ -1414,7 +1664,7 @@ function renderFiles(files) {
           <article class="file-item ${active}">
             <button class="file-main" type="button" data-preview-file="${escapeHtml(file.path)}" data-kind="${escapeHtml(file.kind)}">
               <span class="file-name">${escapeHtml(file.name)}</span>
-              <span>${platformLabel(file.platform)} · ${escapeHtml(file.type.toUpperCase())} · ${fmtBytes(file.size)}</span>
+              <span>${platformLabel(file.platform)} · ${escapeHtml(fileTypeText(file.type))} · ${fmtBytes(file.size)}</span>
               <span>${escapeHtml(fileTaskName(file))}${file.record_count != null ? ` · ${file.record_count} 条` : ""}</span>
             </button>
             <div class="file-actions">
@@ -1436,7 +1686,7 @@ function renderFiles(files) {
 
 function renderResourceGrid(files) {
   if (!files.length) {
-    els.resourceGrid.innerHTML = `<div class="empty">没有图片或视频资源。开启“下载图片/视频”后运行任务，资源会并排出现在这里。</div>`;
+    els.resourceGrid.innerHTML = `<div class="empty">${resultEmptyHint("resources")}</div>`;
     return;
   }
   els.resourceGrid.innerHTML = files
@@ -1536,7 +1786,7 @@ async function previewFile(path, kind) {
     els.previewTable.innerHTML = `
       <div class="download-only">
         <strong>${escapeHtml(file.name)}</strong>
-        <span>${platformLabel(file.platform)} · ${escapeHtml(file.type.toUpperCase())} · ${fmtBytes(file.size)} · ${escapeHtml(fileTaskName(file))}</span>
+        <span>${platformLabel(file.platform)} · ${escapeHtml(fileTypeText(file.type))} · ${fmtBytes(file.size)} · ${escapeHtml(fileTaskName(file))}</span>
         <a class="button button-primary" href="${els.downloadLink.href}" target="_blank" rel="noreferrer">
           <span data-icon="download"></span>
           下载文件
@@ -1557,11 +1807,34 @@ async function previewFile(path, kind) {
   }
 }
 
-function exportResults(format) {
+async function exportResults(format) {
   const params = new URLSearchParams({ export_format: format });
   if (els.dataTaskFilter.value) params.set("task_id", els.dataTaskFilter.value);
   if (els.dataPlatformFilter.value) params.set("platform", els.dataPlatformFilter.value);
-  window.open(`/api/data/export?${params.toString()}`, "_blank", "noopener");
+  try {
+    const response = await fetch(`/api/data/export?${params.toString()}`);
+    if (!response.ok) {
+      const contentType = response.headers.get("content-type") || "";
+      const body = contentType.includes("application/json") ? await response.json() : await response.text();
+      const detail = typeof body === "object" ? body.detail || JSON.stringify(body) : body;
+      throw new Error(detail || `HTTP ${response.status}`);
+    }
+    const blob = await response.blob();
+    const disposition = response.headers.get("content-disposition") || "";
+    const filenameMatch = disposition.match(/filename\*=UTF-8''([^;]+)|filename="?([^"]+)"?/i);
+    const filename = decodeURIComponent(filenameMatch?.[1] || filenameMatch?.[2] || `mediacrawler_export.${format}`);
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+    toast("导出文件已开始下载");
+  } catch (error) {
+    toast(/not found|404/i.test(error.message) ? "导出接口还没加载到最新版，请重启 WebUI 服务" : `导出失败：${error.message}`);
+  }
 }
 
 function encodeURIComponentPath(path) {

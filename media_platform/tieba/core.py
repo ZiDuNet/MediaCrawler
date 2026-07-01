@@ -155,18 +155,18 @@ class TieBaCrawler(AbstractCrawler):
             "[BaiduTieBaCrawler.search] Begin search baidu tieba keywords"
         )
         tieba_limit_count = 10  # tieba limit page fixed value
-        if config.CRAWLER_MAX_NOTES_COUNT < tieba_limit_count:
-            config.CRAWLER_MAX_NOTES_COUNT = tieba_limit_count
+        max_notes_count = max(1, config.CRAWLER_MAX_NOTES_COUNT)
+        crawled_count = 0
         start_page = config.START_PAGE
         for keyword in config.KEYWORDS.split(","):
+            if crawled_count >= max_notes_count:
+                break
             source_keyword_var.set(keyword)
             utils.logger.info(
                 f"[BaiduTieBaCrawler.search] Current search keyword: {keyword}"
             )
             page = 1
-            while (
-                page - start_page + 1
-            ) * tieba_limit_count <= config.CRAWLER_MAX_NOTES_COUNT:
+            while crawled_count < max_notes_count:
                 if page < start_page:
                     utils.logger.info(f"[BaiduTieBaCrawler.search] Skip page {page}")
                     page += 1
@@ -192,9 +192,12 @@ class TieBaCrawler(AbstractCrawler):
                     utils.logger.info(
                         f"[BaiduTieBaCrawler.search] Note list len: {len(notes_list)}"
                     )
+                    remaining_count = max_notes_count - crawled_count
+                    selected_notes = notes_list[:remaining_count]
                     await self.get_specified_notes(
-                        note_id_list=[note_detail.note_id for note_detail in notes_list]
+                        note_id_list=[note_detail.note_id for note_detail in selected_notes]
                     )
+                    crawled_count += len(selected_notes)
 
                     # Sleep after page navigation
                     await asyncio.sleep(config.CRAWLER_MAX_SLEEP_SEC)
@@ -214,14 +217,14 @@ class TieBaCrawler(AbstractCrawler):
 
         """
         tieba_limit_count = 30
-        if config.CRAWLER_MAX_NOTES_COUNT < tieba_limit_count:
-            config.CRAWLER_MAX_NOTES_COUNT = tieba_limit_count
+        max_notes_count = max(1, config.CRAWLER_MAX_NOTES_COUNT)
         for tieba_name in config.TIEBA_NAME_LIST:
+            crawled_count = 0
             utils.logger.info(
                 f"[BaiduTieBaCrawler.get_specified_tieba_notes] Begin get tieba name: {tieba_name}"
             )
             page_number = 0
-            while page_number <= config.CRAWLER_MAX_NOTES_COUNT:
+            while crawled_count < max_notes_count:
                 note_list: List[TiebaNote] = (
                     await self.tieba_client.get_notes_by_tieba_name(
                         tieba_name=tieba_name, page_num=page_number
@@ -236,7 +239,10 @@ class TieBaCrawler(AbstractCrawler):
                 utils.logger.info(
                     f"[BaiduTieBaCrawler.get_specified_tieba_notes] tieba name: {tieba_name} note list len: {len(note_list)}"
                 )
-                await self.get_specified_notes([note.note_id for note in note_list])
+                remaining_count = max_notes_count - crawled_count
+                selected_notes = note_list[:remaining_count]
+                await self.get_specified_notes([note.note_id for note in selected_notes])
+                crawled_count += len(selected_notes)
 
                 # Sleep after processing notes
                 await asyncio.sleep(config.CRAWLER_MAX_SLEEP_SEC)

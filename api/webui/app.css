@@ -1029,6 +1029,60 @@ textarea:focus {
   display: block;
 }
 
+.result-handoff {
+  display: grid;
+  gap: 8px;
+  margin: -2px 0 14px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: #fbfdff;
+}
+
+.handoff-main {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.handoff-main strong {
+  color: var(--ink);
+  font-size: 13px;
+}
+
+.handoff-main span {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.handoff-main code {
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: #eef3f8;
+  color: #26354a;
+}
+
+.handoff-warning {
+  color: #a15c00 !important;
+}
+
+.handoff-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.handoff-tags span {
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: #ffffff;
+  color: #475467;
+  font-size: 11px;
+}
+
 .result-task-list {
   display: grid;
   gap: 6px;

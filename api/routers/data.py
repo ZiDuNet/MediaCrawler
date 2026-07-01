@@ -18,6 +18,7 @@
 
 import csv
 import json
+import math
 import mimetypes
 import os
 import re
@@ -270,6 +271,20 @@ def _serializable_cell(value):
     return value
 
 
+def _clean_json_value(value):
+    if isinstance(value, float) and (math.isnan(value) or math.isinf(value)):
+        return None
+    if isinstance(value, dict):
+        return {key: _clean_json_value(item) for key, item in value.items()}
+    if isinstance(value, list):
+        return [_clean_json_value(item) for item in value]
+    return value
+
+
+def _clean_row(row: dict) -> dict:
+    return {key: _clean_json_value(value) for key, value in row.items()}
+
+
 def _read_data_rows(file_path: Path) -> list[dict]:
     suffix = file_path.suffix.lower()
     rows = []
@@ -278,17 +293,17 @@ def _read_data_rows(file_path: Path) -> list[dict]:
         with open(file_path, "r", encoding="utf-8") as f:
             data = json.load(f)
         data_rows = data if isinstance(data, list) else [data]
-        rows.extend(row if isinstance(row, dict) else {"value": row} for row in data_rows)
+        rows.extend(_clean_row(row) if isinstance(row, dict) else {"value": _clean_json_value(row)} for row in data_rows)
     elif suffix == ".jsonl":
         with open(file_path, "r", encoding="utf-8") as f:
             for line in f:
                 if not line.strip():
                     continue
                 row = json.loads(line)
-                rows.append(row if isinstance(row, dict) else {"value": row})
+                rows.append(_clean_row(row) if isinstance(row, dict) else {"value": _clean_json_value(row)})
     elif suffix == ".csv":
         with open(file_path, "r", encoding="utf-8-sig", newline="") as f:
-            rows.extend(dict(row) for row in csv.DictReader(f))
+            rows.extend(_clean_row(dict(row)) for row in csv.DictReader(f))
     elif suffix in {".xlsx", ".xls"}:
         import pandas as pd
 
@@ -297,7 +312,7 @@ def _read_data_rows(file_path: Path) -> list[dict]:
             sheet_rows = df.where(pd.notnull(df), None).to_dict(orient="records")
             for row in sheet_rows:
                 row.setdefault("_sheet", sheet_name)
-                rows.append(row)
+                rows.append(_clean_row(row))
 
     return rows
 

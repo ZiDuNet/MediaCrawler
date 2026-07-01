@@ -187,14 +187,16 @@ class BilibiliCrawler(AbstractCrawler):
         """
         utils.logger.info("[BilibiliCrawler.search_by_keywords] Begin search bilibli keywords")
         bili_limit_count = 20  # bilibili limit page fixed value
-        if config.CRAWLER_MAX_NOTES_COUNT < bili_limit_count:
-            config.CRAWLER_MAX_NOTES_COUNT = bili_limit_count
+        max_notes_count = max(1, config.CRAWLER_MAX_NOTES_COUNT)
+        crawled_count = 0
         start_page = config.START_PAGE  # start page number
         for keyword in config.KEYWORDS.split(","):
+            if crawled_count >= max_notes_count:
+                break
             source_keyword_var.set(keyword)
             utils.logger.info(f"[BilibiliCrawler.search_by_keywords] Current search keyword: {keyword}")
             page = 1
-            while (page - start_page + 1) * bili_limit_count <= config.CRAWLER_MAX_NOTES_COUNT:
+            while crawled_count < max_notes_count:
                 if page < start_page:
                     utils.logger.info(f"[BilibiliCrawler.search_by_keywords] Skip page: {page}")
                     page += 1
@@ -219,16 +221,22 @@ class BilibiliCrawler(AbstractCrawler):
                 semaphore = asyncio.Semaphore(config.MAX_CONCURRENCY_NUM)
                 task_list = []
                 try:
-                    task_list = [self.get_video_info_task(aid=video_item.get("aid"), bvid="", semaphore=semaphore) for video_item in video_list]
+                    task_list = [
+                        self.get_video_info_task(aid=video_item.get("aid"), bvid="", semaphore=semaphore)
+                        for video_item in video_list[: max_notes_count - crawled_count]
+                    ]
                 except Exception as e:
                     utils.logger.warning(f"[BilibiliCrawler.search_by_keywords] error in the task list. The video for this page will not be included. {e}")
                 video_items = await asyncio.gather(*task_list)
                 for video_item in video_items:
+                    if crawled_count >= max_notes_count:
+                        break
                     if video_item:
                         video_id_list.append(video_item.get("View").get("aid"))
                         await bilibili_store.update_bilibili_video(video_item)
                         await bilibili_store.update_up_info(video_item)
                         await self.get_bilibili_video(video_item, semaphore)
+                        crawled_count += 1
                 page += 1
 
                 # Sleep after page navigation
@@ -292,7 +300,13 @@ class BilibiliCrawler(AbstractCrawler):
                             break
 
                         semaphore = asyncio.Semaphore(config.MAX_CONCURRENCY_NUM)
-                        task_list = [self.get_video_info_task(aid=video_item.get("aid"), bvid="", semaphore=semaphore) for video_item in video_list]
+                        remaining_total = config.CRAWLER_MAX_NOTES_COUNT - total_notes_crawled_for_keyword
+                        remaining_day = config.MAX_NOTES_PER_DAY - notes_count_this_day
+                        page_limit = max(0, min(remaining_total, remaining_day))
+                        task_list = [
+                            self.get_video_info_task(aid=video_item.get("aid"), bvid="", semaphore=semaphore)
+                            for video_item in video_list[:page_limit]
+                        ]
                         video_items = await asyncio.gather(*task_list)
 
                         for video_item in video_items:

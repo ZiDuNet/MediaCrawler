@@ -130,19 +130,19 @@ class KuaishouCrawler(AbstractCrawler):
     async def search(self):
         utils.logger.info("[KuaishouCrawler.search] Begin search kuaishou keywords")
         ks_limit_count = 20  # kuaishou limit page fixed value
-        if config.CRAWLER_MAX_NOTES_COUNT < ks_limit_count:
-            config.CRAWLER_MAX_NOTES_COUNT = ks_limit_count
+        max_notes_count = max(1, config.CRAWLER_MAX_NOTES_COUNT)
+        crawled_count = 0
         start_page = config.START_PAGE
         for keyword in config.KEYWORDS.split(","):
+            if crawled_count >= max_notes_count:
+                break
             search_session_id = ""
             source_keyword_var.set(keyword)
             utils.logger.info(
                 f"[KuaishouCrawler.search] Current search keyword: {keyword}"
             )
             page = 1
-            while (
-                page - start_page + 1
-            ) * ks_limit_count <= config.CRAWLER_MAX_NOTES_COUNT:
+            while crawled_count < max_notes_count:
                 if page < start_page:
                     utils.logger.info(f"[KuaishouCrawler.search] Skip page: {page}")
                     page += 1
@@ -170,8 +170,11 @@ class KuaishouCrawler(AbstractCrawler):
                     break
                 search_session_id = vision_search_photo.get("searchSessionId", "")
                 for video_detail in vision_search_photo.get("feeds"):
+                    if crawled_count >= max_notes_count:
+                        break
                     video_id_list.append(video_detail.get("photo", {}).get("id"))
                     await kuaishou_store.update_kuaishou_video(video_item=video_detail)
+                    crawled_count += 1
 
                 # batch fetch video comments
                 page += 1

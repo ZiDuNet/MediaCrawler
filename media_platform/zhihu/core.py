@@ -151,18 +151,18 @@ class ZhihuCrawler(AbstractCrawler):
         """Search for notes and retrieve their comment information."""
         utils.logger.info("[ZhihuCrawler.search] Begin search zhihu keywords")
         zhihu_limit_count = 20  # zhihu limit page fixed value
-        if config.CRAWLER_MAX_NOTES_COUNT < zhihu_limit_count:
-            config.CRAWLER_MAX_NOTES_COUNT = zhihu_limit_count
+        max_notes_count = max(1, config.CRAWLER_MAX_NOTES_COUNT)
+        crawled_count = 0
         start_page = config.START_PAGE
         for keyword in config.KEYWORDS.split(","):
+            if crawled_count >= max_notes_count:
+                break
             source_keyword_var.set(keyword)
             utils.logger.info(
                 f"[ZhihuCrawler.search] Current search keyword: {keyword}"
             )
             page = 1
-            while (
-                page - start_page + 1
-            ) * zhihu_limit_count <= config.CRAWLER_MAX_NOTES_COUNT:
+            while crawled_count < max_notes_count:
                 if page < start_page:
                     utils.logger.info(f"[ZhihuCrawler.search] Skip page {page}")
                     page += 1
@@ -178,6 +178,7 @@ class ZhihuCrawler(AbstractCrawler):
                             page=page,
                         )
                     )
+                    content_list = content_list[: max_notes_count - crawled_count]
                     utils.logger.info(
                         f"[ZhihuCrawler.search] Search contents :{content_list}"
                     )
@@ -190,10 +191,15 @@ class ZhihuCrawler(AbstractCrawler):
                     utils.logger.info(f"[ZhihuCrawler.search] Sleeping for {config.CRAWLER_MAX_SLEEP_SEC} seconds after page {page-1}")
 
                     page += 1
+                    selected_content_list = []
                     for content in content_list:
+                        if crawled_count >= max_notes_count:
+                            break
                         await zhihu_store.update_zhihu_content(content)
+                        selected_content_list.append(content)
+                        crawled_count += 1
 
-                    await self.batch_get_content_comments(content_list)
+                    await self.batch_get_content_comments(selected_content_list)
                 except DataFetchError:
                     utils.logger.error("[ZhihuCrawler.search] Search content error")
                     return
